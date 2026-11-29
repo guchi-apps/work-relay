@@ -7,12 +7,18 @@
  * 入力はキャッシュ読出・書込を除いた分（Anthropicの`input_tokens`と同じ意味）で保存する。
  */
 
+import { PROVIDERS } from "../../scripts/llm/catalog.mjs";
+
 const HOUR_MS = 60 * 60 * 1000;
 export const LAST_24H_MS = 24 * HOUR_MS;
 export const LAST_7D_MS = 7 * 24 * HOUR_MS;
 
-/** `model`が未記録（`CODEX_MODEL`未設定でCodex既定のモデルを使った場合）の行に付ける固定ID。 */
-export const UNKNOWN_MODEL = "codex";
+/**
+ * `model`が未記録（`CODEX_MODEL`未設定でCodex既定のモデルを使った場合）の行に付ける固定ID。
+ * DBは提供元を持たないため、nullの行はCodexのものとして扱う。**ほかの提供元は必ずモデルIDを
+ * 報告すること**（`docs/llm-providers.md`）。使う提供元を切り替えても、ここは切り替えない。
+ */
+export const UNKNOWN_MODEL: string = PROVIDERS.codex.unknownModelId;
 
 export type TokenUsage = { inputTokens: number; outputTokens: number; cacheReadTokens: number; cacheWriteTokens: number };
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ACTIVE_PROVIDER, authModeLabel } from "../../scripts/llm/catalog.mjs";
 import { formatElapsed, isWorkerStale } from "@/lib/analysis-display";
 import type { AnalysisOverview } from "@/lib/article-analysis";
 
@@ -18,14 +19,14 @@ export const ANALYSIS_STATUS_PATH = "/dashboard/analysis";
 export default function AnalysisStatusStrip({ overview, now = new Date(), linked = true }: { overview: AnalysisOverview; now?: Date; linked?: boolean }) {
   const worker = overview.worker;
   const stale = isWorkerStale(worker, now);
-  const chatgptAuth = worker?.codexAuthMode === "chatgpt";
-  const warn = stale || !chatgptAuth || overview.authRequired > 0;
+  const expectedAuth = worker?.codexAuthMode === ACTIVE_PROVIDER.authMode;
+  const warn = stale || !expectedAuth || overview.authRequired > 0;
 
   const body = (
     <>
       <i className={`lamp ${warn ? "warn" : ""}`} />
-      <strong>ChatGPT 解析</strong>
-      <span className="auth-tag">{worker ? (chatgptAuth ? "ChatGPTアカウント認証" : `認証方式 ${worker.codexAuthMode ?? "不明"}`) : "未接続"}</span>
+      <strong>{ACTIVE_PROVIDER.serviceName} 解析</strong>
+      <span className="auth-tag">{worker ? (expectedAuth ? `${authModeLabel(worker.codexAuthMode)}認証` : `認証方式 ${authModeLabel(worker.codexAuthMode)}`) : "未接続"}</span>
       <i className="sep" />
       <span>
         {worker ? `${worker.host} · 最終応答 ${formatElapsed(worker.lastSeenAt, now)}` : "解析を実行するポーラーがまだ接続していません"}

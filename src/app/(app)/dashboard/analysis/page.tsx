@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import AnalysisStatusStrip from "@/components/AnalysisStatusStrip";
 import AutoRefresh from "@/components/AutoRefresh";
+import { ACTIVE_PROVIDER, authModeLabel } from "../../../../../scripts/llm/catalog.mjs";
 import { ANALYSIS_STATUS_CLASS, ANALYSIS_STATUS_LABELS, FAILURE_KIND_LABELS, formatElapsed, isWorkerStale, relevanceLabel, WORKER_STALE_MINUTES } from "@/lib/analysis-display";
 import { ATTENTION_LIMIT, AUTO_REFRESH_SECONDS, formatClock, formatDuration, formatLeaseRemaining, formatSnapshotTime, leaseProgress, orderQueue, RECENT_COMPLETED_LIMIT, startOfJstDay } from "@/lib/analysis-queue-view";
 import { getAnalysisOverview, getAnalysisQueueDetail, MAX_CLAIM_JOBS, type QueueItem } from "@/lib/article-analysis";
@@ -52,7 +53,7 @@ export default async function AnalysisStatusPage() {
     <AutoRefresh seconds={AUTO_REFRESH_SECONDS} />
     <Link className="breadcrumb" href="/dashboard">‹　業界ニュースへ戻る</Link>
     <header className="page-header">
-      <div><p className="eyebrow">CHATGPT ANALYSIS</p><h1>解析状況</h1></div>
+      <div><p className="eyebrow">{ACTIVE_PROVIDER.serviceName.toUpperCase()} ANALYSIS</p><h1>解析状況</h1></div>
       <span className="q-refresh"><i />{AUTO_REFRESH_SECONDS}秒ごとに自動更新 · {formatSnapshotTime(now)} 時点</span>
     </header>
     <AnalysisStatusStrip overview={overview} now={now} linked={false} />
@@ -95,7 +96,7 @@ export default async function AnalysisStatusPage() {
                 <div className="q-meta"><span>記事</span><span>{relevanceLabel(businesses, item.article.business)}</span>{item.finishedAt && <span>終了 {formatClock(item.finishedAt)}</span>}{item.attempt > 1 && <span>試行 {item.attempt}回目</span>}</div>
               </div>
               <div className="q-side"><span className={`chip ${ANALYSIS_STATUS_CLASS[item.status]}`}>{ANALYSIS_STATUS_LABELS[item.status]}</span></div>
-              <p className="q-fail">{item.failureKind ? FAILURE_KIND_LABELS[item.failureKind] : (item.failureMessage ?? "理由は記録されていません")} — {item.status === "AUTH_REQUIRED" ? "VPSでChatGPTに再ログインしてから、記事を開いて「再解析」を押してください" : "記事を開いて「再解析」を押すと積み直せます"}</p>
+              <p className="q-fail">{item.failureKind ? FAILURE_KIND_LABELS[item.failureKind] : (item.failureMessage ?? "理由は記録されていません")} — {item.status === "AUTH_REQUIRED" ? `VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてから、記事を開いて「再解析」を押してください` : "記事を開いて「再解析」を押すと積み直せます"}</p>
             </li>)}
           </ol>}
         </section>
@@ -121,8 +122,8 @@ export default async function AnalysisStatusPage() {
           <dl className="q-kv">
             <div><dt>実行ホスト</dt><dd>{worker?.host ?? "未接続"}</dd></div>
             <div><dt>状態</dt><dd className={stale ? "q-bad" : "q-ok"}>{worker ? (stale ? "停止中" : "稼働中") : "未接続"}</dd></div>
-            <div><dt>認証方式</dt><dd className={worker && worker.codexAuthMode !== "chatgpt" ? "q-bad" : ""}>{worker ? (worker.codexAuthMode === "chatgpt" ? "ChatGPTアカウント" : (worker.codexAuthMode ?? "不明")) : "—"}</dd></div>
-            <div><dt>Codex</dt><dd>{worker?.codexVersion ?? "—"}</dd></div>
+            <div><dt>認証方式</dt><dd className={worker && worker.codexAuthMode !== ACTIVE_PROVIDER.authMode ? "q-bad" : ""}>{worker ? authModeLabel(worker.codexAuthMode) : "—"}</dd></div>
+            <div><dt>{ACTIVE_PROVIDER.shortLabel}</dt><dd>{worker?.codexVersion ?? "—"}</dd></div>
             <div><dt>最終応答</dt><dd>{worker ? `${formatElapsed(worker.lastSeenAt, now)}（${formatClock(worker.lastSeenAt)}）` : "—"}</dd></div>
             <div><dt>直近のエラー</dt><dd className={worker?.lastError ? "q-bad" : ""}>{worker?.lastError ?? "なし"}</dd></div>
           </dl>
@@ -144,14 +145,14 @@ export default async function AnalysisStatusPage() {
               <span>{formatDateTime(job.queuedAt)}</span>
               {job.durationMs !== null && <span>所要 {formatDuration(job.durationMs)}</span>}
             </div>
-            {job.counts && <p className="q-hint">Codexが返した{job.counts.found}件 → 新規 {job.counts.inserted}・統合更新 {job.counts.merged}・既存と重複 {job.counts.duplicate}・上限で除外 {job.counts.excluded}{job.counts.dropped > 0 && `・読めず除外 ${job.counts.dropped}`}</p>}
+            {job.counts && <p className="q-hint">{ACTIVE_PROVIDER.shortLabel}が返した{job.counts.found}件 → 新規 {job.counts.inserted}・統合更新 {job.counts.merged}・既存と重複 {job.counts.duplicate}・上限で除外 {job.counts.excluded}{job.counts.dropped > 0 && `・読めず除外 ${job.counts.dropped}`}</p>}
             {job.searchReport && <div className="q-hint">
               <p>確認地域: {job.searchReport.checkedRegions.join("・") || "記録なし"} ／ 情報源: {job.searchReport.checkedSources.join("・") || "記録なし"}</p>
               <p>検索テーマ: {job.searchReport.checkedThemes.join("・") || "記録なし"}</p>
               <p>{businesses.map((def) => `${def.shortLabel} ${job.searchReport!.businessCounts.filter((item) => normalizeBusinessKey(businesses, item.business) === def.key).reduce((sum, item) => sum + item.count, 0)}件`).join("・")}・海外 {job.searchReport.overseasCount}件・SNS {job.searchReport.snsCount}件</p>
               <p>種別: {job.searchReport.informationTypeCounts.map((item) => `${item.informationType} ${item.count}件`).join("・") || "なし"}</p>
             </div>}
-            {(job.status === "FAILED" || job.status === "AUTH_REQUIRED") && <p className="q-fail">{job.failureKind ? FAILURE_KIND_LABELS[job.failureKind] : (job.failureMessage ?? "理由は記録されていません")}{job.status === "AUTH_REQUIRED" && " — VPSでChatGPTに再ログインしてください"}</p>}
+            {(job.status === "FAILED" || job.status === "AUTH_REQUIRED") && <p className="q-fail">{job.failureKind ? FAILURE_KIND_LABELS[job.failureKind] : (job.failureMessage ?? "理由は記録されていません")}{job.status === "AUTH_REQUIRED" && ` — VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてください`}</p>}
           </div>)}
           <p className="q-hint">0件でも完了記録を残します。収集件数は採用・不採用を判断するための目安で、関連性の低い情報で埋めません。</p>
         </section>
