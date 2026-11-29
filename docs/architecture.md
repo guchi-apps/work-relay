@@ -641,6 +641,9 @@ Next.jsのSuspense境界（`src/app/loading.tsx`）がサイドバーごと丸�
 
 ## 記事のAI解析（ChatGPT / Codex CLI、#79・#86）
 
+LLMの呼び出しは提供元に依らない入口（`scripts/llm/`）を通る。提供元・モデルの一覧と足し方は
+[llm-providers.md](llm-providers.md)（#486）。
+
 収集・登録した記事を、**アプリと同じVPS上のCodex CLI**（`codex login`でChatGPTアカウント認証）に
 解析させる。Research DeskのサーバーからOpenAI APIは呼ばない（従量課金ではなくChatGPTの契約枠を
 使うため）。実行は定期バッチではなく、画面の「AI解析」「再解析」から積むオンデマンド方式。

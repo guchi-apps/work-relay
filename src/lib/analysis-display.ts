@@ -4,6 +4,7 @@
  */
 
 import type { Prisma } from "@prisma/client";
+import { ACTIVE_PROVIDER } from "../../scripts/llm/catalog.mjs";
 import { businessLabel, type BusinessDef } from "@/lib/business-defs";
 import type { AnalysisDuplicate, AnalysisImportanceValue, AnalysisRelatedFinding } from "@/lib/analysis-prompt";
 import type { FailureKindValue, JobStatusValue } from "@/lib/article-analysis";
@@ -35,10 +36,10 @@ export const IMPORTANCE_LABELS: Record<AnalysisImportanceValue, string> = { HIGH
 
 /** 失敗の理由を、利用者が次に何をすればよいか分かる一行にする。 */
 export const FAILURE_KIND_LABELS: Record<FailureKindValue, string> = {
-  AUTH_REQUIRED: "ChatGPTのログインが切れています",
-  RATE_LIMITED: "ChatGPTの利用枠に達しました",
+  AUTH_REQUIRED: `${ACTIVE_PROVIDER.serviceName}のログインが切れています`,
+  RATE_LIMITED: `${ACTIVE_PROVIDER.serviceName}の利用枠に達しました`,
   INVALID_OUTPUT: "解析結果を読み取れませんでした",
-  EXECUTION_FAILED: "Codexの実行に失敗しました",
+  EXECUTION_FAILED: `${ACTIVE_PROVIDER.shortLabel}の実行に失敗しました`,
   TIMEOUT: "解析が時間内に終わりませんでした",
 };
 

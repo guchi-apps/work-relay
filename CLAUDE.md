@@ -31,6 +31,10 @@ GitHubリポジトリ名は`guchi-apps/work-relay`（#263。旧`research-desk`�
 
 技術構成・認証フロー・DBスキーマの現状は [docs/architecture.md](docs/architecture.md) を参照。
 
+**LLMは`scripts/llm/`の共通の入口を通して呼ぶ**（#486）。提供元・モデルの一覧は`scripts/llm/catalog.mjs`の
+1か所で、呼び出し側へ提供元名（`codex`・`chatgpt`など）を直書きしない。足す手順は
+[docs/llm-providers.md](docs/llm-providers.md)。
+
 **本番のPM2にはプロセスが2つある**（#86）。Next.js本体（`research-desk`）と、記事AI解析の
 ポーラー（`research-desk-analysis-worker`。VPS上のCodex CLIを起動する）で、どちらも
 `deploy/ecosystem.config.js`に居る。本番デプロイはVPSの`app-deploy-gate`が行い（#302）、gateは

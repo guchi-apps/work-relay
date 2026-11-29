@@ -160,6 +160,7 @@ jobs:
 
       # 実行時に使うファイルだけを固める。scripts/codex-analysis-worker.mjs は記事AI解析のポーラー
       # （deploy/ecosystem.config.js の research-desk-analysis-worker）が実行するので外さない。
+      # scripts/llm はポーラーとアプリがimportするLLMの入口・一覧（#486）。
       # .env の更新はgateが行うため scripts/update-env-file.sh は配らない（#302）。
       - name: Create archive
         run: |
@@ -172,6 +173,7 @@ jobs:
             deploy \
             scripts/codex-analysis-worker.mjs \
             scripts/codex-model-diagnosis.mjs \
+            scripts/llm \
             next.config.mjs
 
       - name: Upload artifact
