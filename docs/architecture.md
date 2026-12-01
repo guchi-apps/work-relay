@@ -980,7 +980,7 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
 ## 新着記事のPush通知（#231）
 
 日次収集（`POST /api/collection/daily`）で新規記事（`insertedCount`>0）が入った日に、購読済みの端末へ
-Web Pushで「今日の新着記事がN件あります」を送る。0件の日は送らない。**Codexの収集ジョブの取り込み
+Web Pushで「新着記事がN件あります」を送る。0件の日は送らない。**Codexの収集ジョブの取り込み
 （`reportCollectionSearchResult()`）と週報取り込み（`POST /api/internal/weekly-report`）でも、新規記事が
 入れば同じ通知を送る**（#491。同じ`tag`なので端末側では1件にまとまる）。タップで業界ニュースの未判定タブ（`/dashboard?triage=pending`。#476で新着記事画面を統合）を開く。
 
