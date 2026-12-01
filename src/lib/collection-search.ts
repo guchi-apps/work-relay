@@ -9,6 +9,7 @@ import { getWeekRange } from "@/lib/jst-week";
 import { weekCondition } from "@/lib/industry-information";
 import { getCollectionSearchPolicies, saveCollectionSearchPolicy } from "@/lib/collection-search-settings";
 import { notifyNewCandidates } from "@/lib/aide-bot-notice";
+import { notifyNewArticlesPush } from "@/lib/push-notice";
 
 /**
  * 業界ニュースの「収集ジョブ」（Codex CLIのWeb検索）。
@@ -205,6 +206,8 @@ export async function reportCollectionSearchResult(input: ReportCollectionSearch
   // cron起点のRSS通知と同じ週のdedupeKeyで上書きする。Codexの検索・統合結果を確定値として
   // 0件の場合もAIDE Botへ残すため、通知失敗はこの完了記録へ影響させない。
   await notifyNewCandidates(imported, "https://research-desk.gucchii.com/dashboard/analysis");
+  // 仕入れた記事のPush通知（#491）。新規0件なら送らず、失敗は内部で握る。
+  await notifyNewArticlesPush(imported.insertedCount);
   await prisma.analysisWorker.updateMany({ where: { host: input.host }, data: { lastSeenAt: now, lastError: null } });
   return { ok: true, status: "COMPLETED" };
 }

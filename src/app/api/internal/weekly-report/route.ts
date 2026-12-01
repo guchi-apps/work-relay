@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { importWeeklyReport, type WeeklyReportInput } from "@/lib/collection";
 import { getBusinesses } from "@/lib/businesses";
+import { notifyNewArticlesPush } from "@/lib/push-notice";
 import { validateWeeklyReportInput } from "@/lib/weekly-report-validation";
 import { json, requireInternalApiKey } from "@/lib/internal-auth";
 
@@ -51,7 +52,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    return json(await importWeeklyReport(input), 200);
+    const result = await importWeeklyReport(input);
+    // 仕入れた記事のPush通知（#491）。新規0件なら送らず、失敗は内部で握るので応答へ影響しない。
+    await notifyNewArticlesPush(result.insertedCount);
+    return json(result, 200);
   } catch (error) {
     // 入力本文は載せない。載せるのは、AIDEが再試行の可否を判断できる分だけ。
     const message = error instanceof Error ? error.message : "週報の登録に失敗しました";
