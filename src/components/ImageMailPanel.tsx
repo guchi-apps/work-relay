@@ -22,6 +22,28 @@ type Props = {
   shareError: string | null;
 };
 type PartStatus = "waiting" | "sending" | "done" | "failed";
+type SendPhase = "idle" | "uploading" | "server" | "legacy";
+type JobSnapshot = { id: string; title: string; status: "running" | "done" | "failed"; total: number; doneCount: number; message: string | null; parts: { partIndex: number; status: PartStatus }[] };
+
+const JOB_STORAGE_KEY = "work-relay:image-mail-job";
+const JOB_POLL_INTERVAL_MS = 3000;
+const JOB_UNKNOWN_MESSAGE = "送信の状態が分かりません（サーバーの再起動か、10分以上前の送信です）。Gmailを確認し、届いていなければもう一度送信してください。同じ内容を再送しても二重送信にはなりません。";
+
+function readStoredJobId(): string | null {
+  try {
+    return window.localStorage.getItem(JOB_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+function writeStoredJobId(id: string | null) {
+  try {
+    if (id) window.localStorage.setItem(JOB_STORAGE_KEY, id);
+    else window.localStorage.removeItem(JOB_STORAGE_KEY);
+  } catch {
+    // 保存できなくても送信は続く
+  }
+}
 type SendResult = { ok: true } | { ok: false; message: string };
 
 interface SelectedImage {
@@ -55,6 +77,11 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [partStatuses, setPartStatuses] = useState<PartStatus[]>([]);
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState<SendResult | null>(null);
+  // uploading=ブラウザ→サーバー（画面を閉じると失われる）/ server=サーバーが送信中（閉じてよい）/ legacy=1通ずつ送信（閉じると失われる）
+  const [phase, setPhase] = useState<SendPhase>("idle");
+  // 画面を開き直したときに、前回のジョブの結果を知らせる（#495）。
+  const [jobNotice, setJobNotice] = useState<{ kind: "running" | "done" | "failed" | "unknown"; message: string } | null>(null);
+  const mountedRef = useRef(true);
 
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(shareError ? { kind: "error", message: SHARE_ERROR_MESSAGES[shareError] ?? "共有された写真を受け取れませんでした。" } : null);
 
@@ -133,6 +160,40 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  // アップロード中・1通ずつ送信中は、画面を閉じると送信が失われる。離脱警告を出し、画面のスリープも防ぐ（#495）。
+  const unsafeToClose = phase === "uploading" || phase === "legacy";
+  useEffect(() => {
+    if (!unsafeToClose) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    let lock: { release: () => Promise<void> } | null = null;
+    const nav = navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } };
+    nav.wakeLock?.request("screen").then((sentinel) => { lock = sentinel; }).catch(() => {});
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      void lock?.release().catch(() => {});
+    };
+  }, [unsafeToClose]);
+
+  // 画面を開き直したとき、前回のジョブが残っていれば状態を追う。
+  useEffect(() => {
+    const id = readStoredJobId();
+    if (!id) return;
+    void followJob(id, null);
+    // 表示時に一度だけ確認する。
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function resetOutcome() {
     setBuildResult(null);
     setBuildError(null);
@@ -188,45 +249,141 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     setPartStatuses((current) => current.map((value, i) => (i === index ? status : value)));
   }
 
-  // 送信済みでない最初の通から順に送る。失敗したらそこで止め、再度押すとその通から再開する。
+  // ジョブの状態を終わるまで追う。画面内の送信なら`pending`（このジョブに載せた通番）で通ごとの表示を更新する。
+  // 戻り値は終了状態。404（再起動などで消えた）はnull。
+  async function followJob(id: string, pending: number[] | null): Promise<JobSnapshot | null> {
+    if (!pending) setJobNotice({ kind: "running", message: "前回の写真を送信中です…" });
+    while (mountedRef.current) {
+      let snapshot: JobSnapshot | null = null;
+      try {
+        const response = await fetch(`/api/image-mail/jobs/${encodeURIComponent(id)}`, { cache: "no-store" });
+        if (response.status === 404) {
+          writeStoredJobId(null);
+          if (!pending) setJobNotice({ kind: "unknown", message: JOB_UNKNOWN_MESSAGE });
+          return null;
+        }
+        if (response.ok) snapshot = (await response.json()) as JobSnapshot;
+      } catch {
+        // 一時的な通信失敗は次の周期で再確認する
+      }
+      if (snapshot) {
+        if (pending) for (const part of snapshot.parts) setPartStatus(part.partIndex - 1, part.status);
+        if (snapshot.status !== "running") {
+          writeStoredJobId(null);
+          if (!pending) {
+            setJobNotice(snapshot.status === "done"
+              ? { kind: "done", message: `「${snapshot.title}」の送信が完了しました。Gmailで受信を確認してください。` }
+              : { kind: "failed", message: `「${snapshot.title}」の送信に失敗しました。${snapshot.message ?? ""}もう一度写真を選んで送信してください。` });
+          }
+          return snapshot;
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, JOB_POLL_INTERVAL_MS));
+    }
+    return null;
+  }
+
+  function buildPartForm(index: number, part: { zip: Uint8Array; imageCount: number }, total: number, width: number): FormData {
+    const form = new FormData();
+    form.set("title", title.trim());
+    form.set("imageCount", String(part.imageCount));
+    form.set("width", String(width));
+    form.set("idempotencyKey", partKeys[index]);
+    form.set("partIndex", String(index + 1));
+    form.set("partTotal", String(total));
+    form.set("zip", new Blob([new Uint8Array(part.zip)], { type: "application/zip" }), "images.zip");
+    return form;
+  }
+
+  // ジョブに載らない大きさのときの従来の送り方。送信済みでない最初の通から順に送り、失敗したらそこで止める。
+  async function sendSequentially(result: ImageMailZipResult) {
+    setPhase("legacy");
+    const total = result.parts.length;
+    for (const [index, part] of result.parts.entries()) {
+      if (partStatuses[index] === "done") continue;
+      setPartStatus(index, "sending");
+      let failure: string | null = null;
+      try {
+        const response = await fetch("/api/image-mail/send", { method: "POST", body: buildPartForm(index, part, total, result.width) });
+        if (!response.ok) {
+          const body: unknown = await response.json().catch(() => null);
+          failure = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : "送信に失敗しました";
+        }
+      } catch {
+        failure = "通信に失敗しました。しばらくしてから再試行してください";
+      }
+      if (failure) {
+        setPartStatus(index, "failed");
+        setSendResult({ ok: false, message: total > 1 ? `${index + 1}/${total}通目の送信に失敗しました。${failure}` : failure });
+        return;
+      }
+      setPartStatus(index, "done");
+    }
+    setSendResult({ ok: true });
+  }
+
+  // 送信済みでない通を、まとめてサーバーの送信ジョブへ渡す（#495）。渡し終われば画面を閉じても送信は続き、
+  // 結果はPush通知で届く。ジョブに載らない（大きい・混み合っている）ときだけ従来の1通ずつ送信にする。
   async function handleSend() {
     if (!buildResult) return;
     setSending(true);
     setSendResult(null);
+    setJobNotice(null);
     const total = buildResult.parts.length;
     try {
-      for (const [index, part] of buildResult.parts.entries()) {
-        if (partStatuses[index] === "done") continue;
-        setPartStatus(index, "sending");
-        const form = new FormData();
-        form.set("title", title.trim());
-        form.set("imageCount", String(part.imageCount));
-        form.set("width", String(buildResult.width));
-        form.set("idempotencyKey", partKeys[index]);
-        form.set("partIndex", String(index + 1));
-        form.set("partTotal", String(total));
-        form.set("zip", new Blob([new Uint8Array(part.zip)], { type: "application/zip" }), "images.zip");
+      const pending = buildResult.parts.map((_, index) => index).filter((index) => partStatuses[index] !== "done");
+      const form = new FormData();
+      form.set("title", title.trim());
+      form.set("width", String(buildResult.width));
+      form.set("partTotal", String(total));
+      form.set("parts", JSON.stringify(pending.map((index) => ({ partIndex: index + 1, imageCount: buildResult.parts[index].imageCount, idempotencyKey: partKeys[index] }))));
+      for (const index of pending) form.append("zip", new Blob([new Uint8Array(buildResult.parts[index].zip)], { type: "application/zip" }), "images.zip");
 
-        let failure: string | null = null;
-        try {
-          const response = await fetch("/api/image-mail/send", { method: "POST", body: form });
-          if (!response.ok) {
-            const body: unknown = await response.json().catch(() => null);
-            failure = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : "送信に失敗しました";
-          }
-        } catch {
-          failure = "通信に失敗しました。しばらくしてから再試行してください";
+      setPhase("uploading");
+      let jobId: string | null = null;
+      let fallback = false;
+      let failure: string | null = null;
+      try {
+        const response = await fetch("/api/image-mail/jobs", { method: "POST", body: form });
+        if (response.status === 413 || response.status === 429) {
+          fallback = true;
+        } else if (!response.ok) {
+          const body: unknown = await response.json().catch(() => null);
+          failure = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : "送信に失敗しました";
+        } else {
+          const body = (await response.json()) as { id?: string };
+          jobId = body.id ?? null;
         }
-        if (failure) {
-          setPartStatus(index, "failed");
-          setSendResult({ ok: false, message: total > 1 ? `${index + 1}/${total}通目の送信に失敗しました。${failure}` : failure });
-          return;
-        }
-        setPartStatus(index, "done");
+      } catch {
+        failure = "通信に失敗しました。しばらくしてから再試行してください";
       }
-      setSendResult({ ok: true });
+
+      if (fallback) {
+        await sendSequentially(buildResult);
+        return;
+      }
+      if (failure || !jobId) {
+        setSendResult({ ok: false, message: failure ?? "送信に失敗しました" });
+        return;
+      }
+
+      writeStoredJobId(jobId);
+      setPhase("server");
+      for (const index of pending) setPartStatus(index, "waiting");
+      const finished = await followJob(jobId, pending);
+      if (!mountedRef.current) return;
+      if (!finished) {
+        setSendResult({ ok: false, message: JOB_UNKNOWN_MESSAGE });
+      } else if (finished.status === "done") {
+        setSendResult({ ok: true });
+      } else {
+        setSendResult({ ok: false, message: finished.message ?? "送信に失敗しました" });
+      }
     } finally {
-      setSending(false);
+      if (mountedRef.current) {
+        setSending(false);
+        setPhase("idle");
+      }
     }
   }
 
@@ -260,6 +417,12 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
           <div><p>{shareNotice.message}</p></div>
         </div>
       )
+    )}
+    {jobNotice && (
+      <div className={`share-received${jobNotice.kind === "failed" || jobNotice.kind === "unknown" ? " error" : ""}`} role={jobNotice.kind === "running" ? "status" : "alert"}>
+        <span className="share-received-mark" aria-hidden="true">{jobNotice.kind === "done" ? <Check className="ic" aria-hidden="true" /> : jobNotice.kind === "running" ? <i className="spin" /> : "!"}</span>
+        <div><p>{jobNotice.message}</p></div>
+      </div>
     )}
     <div className="imgmail-card">
       <div className="imgmail-block">
@@ -354,7 +517,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         </div>
       )}
 
-      <button type="button" className="cta full big" disabled={!canSend} onClick={handleSend}>{sendLabel}</button>
+      <button type="button" className="cta full big" disabled={!canSend} onClick={handleSend}>{phase === "uploading" ? "アップロード中…（画面を閉じないでください）" : sendLabel}</button>
+      {phase === "server" && <p className="helper" role="status">アップロードが済みました。画面を閉じても送信は続きます（結果は通知でお知らせします）。</p>}
+      {phase === "legacy" && <p className="helper" role="status">送信内容が大きいため1通ずつ送っています。完了するまで画面を閉じないでください。</p>}
 
       {sendResult && (
         sendResult.ok ? (

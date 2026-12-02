@@ -1,9 +1,6 @@
 import { getCurrentUser } from "@/lib/auth";
-import { formatPartSuffix } from "@/lib/image-mail-split";
-import { buildImageMailZipFileName } from "@/lib/image-mail-zip-filename";
+import { sendPartToAide } from "@/lib/image-mail-aide";
 import { json } from "@/lib/internal-auth";
-import { recordSendLog } from "@/lib/send-log";
-import { getSharedToken } from "@/lib/shared-token";
 
 export const runtime = "nodejs";
 
@@ -12,22 +9,6 @@ const MAX_ZIP_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_PART_TOTAL = 30;
 // 短辺のpx。選択肢（800/1200/1600）で拒否せず、常識的な範囲の正の整数なら受け付ける（#357）。
 const MAX_WIDTH = 10_000;
-const REQUEST_TIMEOUT_MS = 30_000;
-
-interface AideImageMailConfig {
-  url: string;
-  token: string;
-}
-
-// research-desk→AIDE方向。aide-botへの通知（src/lib/aide-bot-notice.ts）と同じく、
-// research-desk側が持つのは「AIDEのベースURL・トークン」だけの薄いクライアント。
-// パス（/api/image-mail/send）はAIDE_BOT_URLと同じ流儀でコード側が足す（#102）。
-async function readAideImageMailConfig(): Promise<AideImageMailConfig | null> {
-  const url = (process.env.AIDE_IMAGE_MAIL_URL ?? "").trim().replace(/\/$/, "");
-  const token = ((await getSharedToken("AIDE_IMAGE_MAIL_TOKEN", "AIDE_IMAGE_MAIL_TOKEN")) ?? "").trim();
-  if (!url || !token) return null;
-  return { url, token };
-}
 
 /**
  * ブラウザで圧縮・ZIP化した画像をAIDEへ中継するサーバー間連携API（#64）。
@@ -35,14 +16,14 @@ async function readAideImageMailConfig(): Promise<AideImageMailConfig | null> {
  * AIDEのURL・トークンはこのサーバー環境変数にのみ置き、ブラウザには渡さない。ZIPは
  * ここでもディスク・DBへ書かず、受け取ったFormDataをそのままAIDEへ転送するだけに留める。
  * AIDE側（宛先固定・件名固定・Gmail送信・idempotency処理）は別リポジトリ・別Issueで実装する。
+ *
+ * 画面を閉じても送り切る経路は`/api/image-mail/jobs`（#495）。ここは、ジョブに載らない大きさの
+ * 送信が1通ずつ送るために残している。
  */
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (user.status === "unavailable") return json({ error: "auth_unavailable" }, 503);
   if (user.status !== "authenticated") return json({ error: "unauthorized" }, 401);
-
-  const config = await readAideImageMailConfig();
-  if (!config) return json({ error: "aide_not_configured", message: "AIDEとの連携が未設定です" }, 503);
 
   let form: FormData;
   try {
@@ -71,36 +52,7 @@ export async function POST(request: Request) {
   if (!(zip instanceof Blob) || zip.size === 0) return json({ error: "invalid_request", message: "zipファイルが必要です" }, 400);
   if (zip.size > MAX_ZIP_SIZE_BYTES) return json({ error: "zip_too_large", message: "ZIPサイズが上限（3MB）を超えています" }, 400);
 
-  // 件名はAIDE側でタイトルの前に「[画像] 」が付くため、連番はタイトルの末尾に足す。
-  const sentTitle = `${title.trim()}${formatPartSuffix(partIndex, partTotal)}`;
-  const forwardForm = new FormData();
-  forwardForm.set("title", sentTitle);
-  forwardForm.set("imageCount", String(imageCount));
-  forwardForm.set("width", String(width));
-  forwardForm.set("idempotencyKey", idempotencyKey.trim());
-  forwardForm.set("zip", zip, buildImageMailZipFileName(sentTitle, new Date()));
-
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const response = await fetch(`${config.url}/api/image-mail/send`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${config.token}` },
-      body: forwardForm,
-      signal: controller.signal,
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      await recordSendLog({ kind: "image", subject: sentTitle, success: false, imageCount, zipBytes: zip.size });
-      const message = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : `AIDEへの送信に失敗しました（HTTP ${response.status}）`;
-      return json({ error: "send_failed", message }, 502);
-    }
-    await recordSendLog({ kind: "image", subject: sentTitle, success: true, imageCount, zipBytes: zip.size });
-    return json(body ?? { ok: true }, 200);
-  } catch {
-    await recordSendLog({ kind: "image", subject: sentTitle, success: false, imageCount, zipBytes: zip.size });
-    return json({ error: "send_failed", message: "AIDEへの送信に失敗しました。しばらくしてから再試行してください" }, 502);
-  } finally {
-    clearTimeout(timeout);
-  }
+  const outcome = await sendPartToAide({ title, imageCount, width, idempotencyKey, partIndex, partTotal, zip });
+  if (!outcome.ok) return json({ error: outcome.error, message: outcome.message }, outcome.status);
+  return json(outcome.body ?? { ok: true }, 200);
 }

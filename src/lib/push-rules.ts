@@ -61,3 +61,25 @@ export function buildNewArticlesPayload(insertedCount: number): PushPayload {
 export function isSubscriptionGone(statusCode: unknown): boolean {
   return statusCode === 404 || statusCode === 410;
 }
+
+/** 通知タップで開く画面（写真送信。#495） */
+export const IMAGE_MAIL_URL = "/dashboard/image-mail";
+
+/** 写真送信ジョブの結果通知（#495）。tagをジョブごとに分け、新着記事の通知と置き換わらないようにする */
+export function buildImageMailResultPayload(result: { jobId: string; title: string; ok: boolean; doneCount: number; total: number; message: string | null }): PushPayload {
+  const tag = `research-desk-image-mail-${result.jobId}`;
+  if (result.ok) {
+    return {
+      title: "写真を送信しました",
+      body: `「${result.title}」を${result.total > 1 ? `${result.total}通` : ""}送信しました。`,
+      url: IMAGE_MAIL_URL,
+      tag,
+    };
+  }
+  return {
+    title: "写真の送信に失敗しました",
+    body: `「${result.title}」${result.total > 1 ? `（${result.doneCount}/${result.total}通送信済み）` : ""}：${result.message ?? "送信に失敗しました"}`,
+    url: IMAGE_MAIL_URL,
+    tag,
+  };
+}
