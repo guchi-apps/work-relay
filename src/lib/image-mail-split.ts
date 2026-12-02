@@ -32,7 +32,11 @@ export function planGroups(sizes: number[], limit: number): number[][] {
   return groups;
 }
 
-/** 件名・添付名に付ける連番。1通だけのときは付けない。 */
+/**
+ * 件名・添付名に付ける連番。1通だけのときは付けない。
+ * 添付名（ZIPのファイル名）にも入るため、Windowsのファイル名に使えない半角`/`ではなく
+ * 全角`／`（U+FF0F）で区切る（#494）。
+ */
 export function formatPartSuffix(partIndex: number, partTotal: number): string {
-  return partTotal > 1 ? ` (${partIndex}/${partTotal})` : "";
+  return partTotal > 1 ? ` (${partIndex}／${partTotal})` : "";
 }

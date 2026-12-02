@@ -507,7 +507,7 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
   超える場合、`src/lib/image-mail-split.ts`の`planGroups()`が撮影順に先頭から詰めて3MB以下のグループに
   分ける（見積もりが外れたら`buildParts()`が半分に割って作り直す）。画面は1通ずつ順に
   `/api/image-mail/send`へ送り、`partIndex`/`partTotal`を付ける。サーバーは件名・ZIP添付名のタイトル末尾に
-  ` (1/3)`を足してAIDEへ転送するため、AIDE側の変更は要らない。重複送信防止の`idempotencyKey`は通ごとに
+  ` (1／3)`（全角スラッシュ。半角`/`はWindowsのファイル名に使えない。#494）を足してAIDEへ転送するため、AIDE側の変更は要らない。重複送信防止の`idempotencyKey`は通ごとに
   別で、失敗した通から再開しても送信済みの通は再送しない。1枚だけで3MBを超える写真は分割できず、
   短辺を下げるよう案内するエラーにする
 - **送信APIは`/api/internal/*`と違う認証にしている。** `/api/internal/weekly-report`はAIDE→
