@@ -37,3 +37,19 @@ test("describeRow/formatBytes: 写真は枚数とサイズを添える", () => {
   assert.equal(describeRow(row("2026-12-01T05:32:00Z", { kind: "image", imageCount: 12, zipBytes: 1_800_000 })), "14:32 ・ 12枚・1.7MB");
   assert.equal(describeRow(row("2026-12-01T05:32:00Z")), "14:32");
 });
+
+test("normalizeIdempotencyKey: 空はnull・前後の空白は除き191字に収める", async () => {
+  const { normalizeIdempotencyKey } = await import("./send-log-rules.ts");
+  assert.equal(normalizeIdempotencyKey(undefined), null);
+  assert.equal(normalizeIdempotencyKey("  "), null);
+  assert.equal(normalizeIdempotencyKey(" abc "), "abc");
+  assert.equal(normalizeIdempotencyKey("a".repeat(300))?.length, 191);
+});
+
+test("shouldReplaceLog: 失敗→成功だけ上書きする", async () => {
+  const { shouldReplaceLog } = await import("./send-log-rules.ts");
+  assert.equal(shouldReplaceLog(false, true), true);
+  assert.equal(shouldReplaceLog(true, true), false);
+  assert.equal(shouldReplaceLog(true, false), false);
+  assert.equal(shouldReplaceLog(false, false), false);
+});

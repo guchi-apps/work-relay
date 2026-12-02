@@ -372,8 +372,11 @@ model MailSendLog {
   // 写真のときの枚数とZIPのバイト数。それ以外はnull
   imageCount Int?
   zipBytes   Int?
+  // 再送で行が重複しないための冪等キー（#501）。同じ(kind, キー)は1行に寄せる。キーの無い行はnull（複数可）
+  idempotencyKey String? @db.VarChar(191)
   createdAt  DateTime @default(now())
 
+  @@unique([kind, idempotencyKey])
   @@index([createdAt])
   @@map("mail_send_logs")
 }
