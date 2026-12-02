@@ -16,6 +16,9 @@ module.exports = {
       // 上限を明示して早めにGCさせる。max_memory_restart は暴走時の保険。
       node_args: "--max-old-space-size=128",
       max_memory_restart: "320M",
+      // 停止要求から強制終了までの猶予（#500）。送信中の写真ジョブ（メモリ上のZIP）を
+      // 送り切る時間で、`image-mail-jobs.ts`の`IMAGE_MAIL_SHUTDOWN_WAIT_MS`（25秒）より長くする。
+      kill_timeout: 30_000,
       // PM2 は max_memory_restart による再起動やサーバー再起動後の resurrect で
       // プロセスを起動し直す際、pm2 start 時に指定した --env production を失って
       // 既定の env にフォールバックすることがある。development/3000 で起動されると
@@ -24,10 +27,13 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: process.env.PORT || 3115,
+        // Next.js既定の終了処理を止め、`src/instrumentation.ts`が送信中ジョブを待ってから終了する（#500）。
+        NEXT_MANUAL_SIG_HANDLE: "1",
       },
       env_production: {
         NODE_ENV: "production",
         PORT: process.env.PORT || 3115,
+        NEXT_MANUAL_SIG_HANDLE: "1",
       },
     },
     {
