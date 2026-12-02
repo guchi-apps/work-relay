@@ -1077,3 +1077,17 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 - 旧`DELIVERY`はマイグレーションで`EXTERIOR`へ移した。AIDE（`/api/internal/weekly-report`）と
   iOS共有（`/api/articles/shared`）が`EXTERIOR`を送るようになったため、旧値の読み替えは外した（#364）。旧`DELIVERY`・`?business=delivery`は不正値として扱う
 - 収集ジョブの出力は区分名をキーにできないため、次回の判定基準は`nextPolicies: [{business, policy}]`の配列で受ける
+
+## 社用メールの送信履歴（#492）
+
+`/dashboard/send-log`は、社用メールへ送った写真・メモ・記事の送信履歴を日別に出す画面（種別と「失敗のみ」で絞り込み、
+直近90日・最大300件）。サイドバーの「送信履歴」から開く（スマホは☰のドロワー内）。
+
+- **記録は送信APIが結果の確定ごとに1行書く**（`src/lib/send-log.ts`の`recordSendLog()`。`/api/image-mail/send`・
+  `/api/text-mail/send`・`/api/news-mail/send`）。テーブルは`mail_send_logs`。入力検証で弾いた要求は送信を試みていないので記録しない
+- **写真本体とメモ本文は保存しない**（#64の方針のまま）。残すのは種別・件名（191文字に切る）・成功/失敗・写真の枚数とZIPのバイト数・日時だけ。
+  メモの件名は本文の1行目が入るため、件名自体は機微になり得る。画面は`getCurrentUser()`で保護している
+- **記録の失敗は送信を失敗させない。** `recordSendLog()`は例外をログに出して握りつぶす
+- 写真の分割送信（#332）は1通ごとに1行で、件名は`(1/3)`付きのまま
+- 90日より古い行は表示しないだけで、物理削除はしていない
+- 日別まとめ・見出しなどの純粋ロジックは`src/lib/send-log-rules.ts`（Prisma非依存でテストあり）

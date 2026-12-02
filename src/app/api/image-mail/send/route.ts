@@ -2,6 +2,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { buildImageMailZipFileName } from "@/lib/image-mail-zip-filename";
 import { json } from "@/lib/internal-auth";
+import { recordSendLog } from "@/lib/send-log";
 import { getSharedToken } from "@/lib/shared-token";
 
 export const runtime = "nodejs";
@@ -90,11 +91,14 @@ export async function POST(request: Request) {
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
+      await recordSendLog({ kind: "image", subject: sentTitle, success: false, imageCount, zipBytes: zip.size });
       const message = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : `AIDEへの送信に失敗しました（HTTP ${response.status}）`;
       return json({ error: "send_failed", message }, 502);
     }
+    await recordSendLog({ kind: "image", subject: sentTitle, success: true, imageCount, zipBytes: zip.size });
     return json(body ?? { ok: true }, 200);
   } catch {
+    await recordSendLog({ kind: "image", subject: sentTitle, success: false, imageCount, zipBytes: zip.size });
     return json({ error: "send_failed", message: "AIDEへの送信に失敗しました。しばらくしてから再試行してください" }, 502);
   } finally {
     clearTimeout(timeout);
