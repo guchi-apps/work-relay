@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.6.1",
+    date: "2026-12-03",
+    changes: [
+      "再送したときに、送信履歴の同じ内容が重複して記録されてしまう問題を直しました。また、アプリの再起動中でも、送信中の写真メールは最後まで送り切られるようになりました。",
+    ],
+  },
+  {
     version: "2.6.0",
     date: "2026-12-03",
     changes: [
