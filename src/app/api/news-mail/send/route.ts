@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { listIndustryInformationByIds } from "@/lib/industry-information";
 import { json } from "@/lib/internal-auth";
+import { recordSendLog } from "@/lib/send-log";
 import { getSharedToken } from "@/lib/shared-token";
 import { getBusinesses } from "@/lib/businesses";
 import { buildNewsMail, parseNewsMailRequest, toNewsMailArticle } from "@/lib/news-mail";
@@ -80,11 +81,14 @@ export async function POST(request: Request) {
     });
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
+      await recordSendLog({ kind: "article", subject: mail.subject, success: false });
       const message = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string" ? payload.message : `AIDEへの送信に失敗しました（HTTP ${response.status}）`;
       return json({ error: "send_failed", message }, 502);
     }
+    await recordSendLog({ kind: "article", subject: mail.subject, success: true });
     return json({ ok: true, ...(payload && typeof payload === "object" ? payload : {}) }, 200);
   } catch {
+    await recordSendLog({ kind: "article", subject: mail.subject, success: false });
     return json({ error: "send_failed", message: "AIDEへの送信に失敗しました。しばらくしてから再試行してください" }, 502);
   } finally {
     clearTimeout(timeout);

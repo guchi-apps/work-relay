@@ -358,3 +358,22 @@ model NativeAuthHandoff {
   @@index([expiresAt])
   @@map("native_auth_handoffs")
 }
+
+// 社用メールへの送信履歴（#492）。送信APIが結果の確定ごとに1行書く。
+// 写真本体・メモ本文は保存しない（#64の方針）。残すのは何を・いつ・どうなったかだけ。
+model MailSendLog {
+  id         String   @id @default(cuid())
+  // "image"（写真）| "memo"（メモ）| "article"（記事）
+  kind       String   @db.VarChar(16)
+  // 件名（メモは本文の1行目が入るため、長さを切って保存する）
+  subject    String   @db.VarChar(191)
+  // 送信できたか。失敗時の詳細はAIDEの応答を信用せず保存しない
+  success    Boolean
+  // 写真のときの枚数とZIPのバイト数。それ以外はnull
+  imageCount Int?
+  zipBytes   Int?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("mail_send_logs")
+}

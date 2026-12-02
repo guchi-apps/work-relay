@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, LayoutGrid, NotebookPen } from "lucide-react";
+import { Camera, History, LayoutGrid, NotebookPen } from "lucide-react";
 
 const workspaceLinks = [
   { href: "/dashboard", icon: LayoutGrid, label: "業界ニュース" },
   { href: "/dashboard/image-mail", icon: Camera, label: "画像を送る" },
   { href: "/dashboard/memo", icon: NotebookPen, label: "メモを送る" },
+  { href: "/dashboard/send-log", icon: History, label: "送信履歴" },
 ];
 
 export default function SidebarNav() {
