@@ -6,7 +6,6 @@ export async function register(): Promise<void> {
   const { sendAccessHeartbeat } = await import("@/lib/access/client");
   void sendAccessHeartbeat();
   setInterval(() => void sendAccessHeartbeat(), 4 * 60 * 1000).unref();
-}
 
   // 停止要求（PM2の再起動・デプロイ）を受けたら、送信中の写真ジョブを送り切ってから終わる（#500）。
   // ZIPはメモリにしか無いので、すぐ終わると途中の通と完了通知が消える。Next.js既定の終了処理は
@@ -30,3 +29,4 @@ export async function register(): Promise<void> {
       });
     }
   }
+}
