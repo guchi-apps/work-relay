@@ -103,4 +103,22 @@ describe("写真送信ジョブ（#495）", () => {
     assert.equal(isJobRequestTooLarge(String(100 * 1024 * 1024)), true);
     assert.equal(isJobRequestTooLarge(null), false);
   });
+
+  it("drainは実行中のジョブが送り切るのを待ち、以後の受付を断る（#500）", async () => {
+    let release: () => void = () => {};
+    const { store, notified } = setup(() => new Promise((resolve) => (release = () => resolve({ ok: true }))));
+    store.create({ title: "t", width: 1200, partTotal: 1, parts: [part(1)] });
+    const draining = store.drain(60_000);
+    assert.deepEqual(store.create({ title: "t", width: 1200, partTotal: 1, parts: [part(1)] }), { ok: false, reason: "busy" });
+    release();
+    assert.equal(await draining, 0);
+    assert.equal(store.get("job-1")?.status, "done");
+    assert.equal(notified.length, 1);
+  });
+
+  it("drainは待ち時間を過ぎたら残りの数を返す（#500）", async () => {
+    const { store } = setup(() => new Promise(() => {}));
+    store.create({ title: "t", width: 1200, partTotal: 1, parts: [part(1)] });
+    assert.equal(await store.drain(10), 1);
+  });
 });
