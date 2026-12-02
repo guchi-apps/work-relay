@@ -47,7 +47,7 @@ export async function sendPartToAide(input: AidePartInput): Promise<AideSendOutc
   forwardForm.set("idempotencyKey", input.idempotencyKey.trim());
   forwardForm.set("zip", input.zip, buildImageMailZipFileName(sentTitle, new Date()));
 
-  const log = (success: boolean) => recordSendLog({ kind: "image", subject: sentTitle, success, imageCount: input.imageCount, zipBytes: input.zip.size });
+  const log = (success: boolean) => recordSendLog({ kind: "image", subject: sentTitle, success, imageCount: input.imageCount, zipBytes: input.zip.size, idempotencyKey: input.idempotencyKey });
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
