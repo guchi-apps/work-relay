@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildImageMailResultPayload,
   buildNewArticlesPayload,
   isSubscriptionGone,
   parseSubscriptionBody,
@@ -43,4 +44,16 @@ test("404・410だけを失効として扱う", () => {
   assert.equal(isSubscriptionGone(404), true);
   assert.equal(isSubscriptionGone(500), false);
   assert.equal(isSubscriptionGone(undefined), false);
+});
+
+test("写真送信の結果通知は成功と失敗で文面を分け、tagをジョブごとに変える（#495）", () => {
+  const ok = buildImageMailResultPayload({ jobId: "a", title: "現場", ok: true, doneCount: 2, total: 2, message: null });
+  assert.equal(ok.title, "写真を送信しました");
+  assert.match(ok.body, /2通/);
+  const ng = buildImageMailResultPayload({ jobId: "b", title: "現場", ok: false, doneCount: 1, total: 2, message: "AIDEが400" });
+  assert.equal(ng.title, "写真の送信に失敗しました");
+  assert.match(ng.body, /1\/2通/);
+  assert.notEqual(ok.tag, ng.tag);
+  assert.notEqual(ok.tag, buildNewArticlesPayload(1).tag);
+  assert.equal(ok.url, "/dashboard/image-mail");
 });

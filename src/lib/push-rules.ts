@@ -50,7 +50,7 @@ export function shouldNotifyNewArticles(insertedCount: number): boolean {
 export function buildNewArticlesPayload(insertedCount: number): PushPayload {
   return {
     title: "新着記事があります",
-    body: `今日の新着記事が${insertedCount}件あります。`,
+    body: `新着記事が${insertedCount}件あります。`,
     url: NEW_ARTICLES_URL,
     // 同じ通知が重なったときに端末側で1件へまとめる
     tag: "research-desk-new-articles",
@@ -60,4 +60,26 @@ export function buildNewArticlesPayload(insertedCount: number): PushPayload {
 /** 購読が失効している（Push serviceが「もう無い」と返した）ときだけtrue。一時的な失敗では消さない */
 export function isSubscriptionGone(statusCode: unknown): boolean {
   return statusCode === 404 || statusCode === 410;
+}
+
+/** 通知タップで開く画面（写真送信。#495） */
+export const IMAGE_MAIL_URL = "/dashboard/image-mail";
+
+/** 写真送信ジョブの結果通知（#495）。tagをジョブごとに分け、新着記事の通知と置き換わらないようにする */
+export function buildImageMailResultPayload(result: { jobId: string; title: string; ok: boolean; doneCount: number; total: number; message: string | null }): PushPayload {
+  const tag = `research-desk-image-mail-${result.jobId}`;
+  if (result.ok) {
+    return {
+      title: "写真を送信しました",
+      body: `「${result.title}」を${result.total > 1 ? `${result.total}通` : ""}送信しました。`,
+      url: IMAGE_MAIL_URL,
+      tag,
+    };
+  }
+  return {
+    title: "写真の送信に失敗しました",
+    body: `「${result.title}」${result.total > 1 ? `（${result.doneCount}/${result.total}通送信済み）` : ""}：${result.message ?? "送信に失敗しました"}`,
+    url: IMAGE_MAIL_URL,
+    tag,
+  };
 }

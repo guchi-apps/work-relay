@@ -26,6 +26,9 @@ describe("formatPartSuffix", () => {
     assert.equal(formatPartSuffix(1, 1), "");
   });
   it("複数通なら連番を付ける", () => {
-    assert.equal(formatPartSuffix(2, 3), " (2/3)");
+    assert.equal(formatPartSuffix(2, 3), " (2／3)");
+  });
+  it("Windowsのファイル名に使えない文字を含めない", () => {
+    assert.doesNotMatch(formatPartSuffix(1, 2), /[\\/:*?"<>|]/);
   });
 });

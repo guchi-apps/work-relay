@@ -507,9 +507,23 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
   超える場合、`src/lib/image-mail-split.ts`の`planGroups()`が撮影順に先頭から詰めて3MB以下のグループに
   分ける（見積もりが外れたら`buildParts()`が半分に割って作り直す）。画面は1通ずつ順に
   `/api/image-mail/send`へ送り、`partIndex`/`partTotal`を付ける。サーバーは件名・ZIP添付名のタイトル末尾に
-  ` (1/3)`を足してAIDEへ転送するため、AIDE側の変更は要らない。重複送信防止の`idempotencyKey`は通ごとに
+  ` (1／3)`（全角スラッシュ。半角`/`はWindowsのファイル名に使えない。#494）を足してAIDEへ転送するため、AIDE側の変更は要らない。重複送信防止の`idempotencyKey`は通ごとに
   別で、失敗した通から再開しても送信済みの通は再送しない。1枚だけで3MBを超える写真は分割できず、
   短辺を下げるよう案内するエラーにする
+- **送信は画面ではなくサーバーのジョブが行う（#495）。** 画面が1通ずつ送っていた頃は、複数通の途中で
+  画面を閉じると`fetch`が中断され残りが届かなかった。今は画面が全通分のZIPを`POST /api/image-mail/jobs`へ
+  一度で渡し、受け取った時点で応答を返して、AIDEへの転送は`src/lib/image-mail-jobs.ts`のジョブが続ける
+  （アップロードが済めば画面を閉じてよい）。状態は`GET /api/image-mail/jobs/[id]`で読み、画面を開き直したときは
+  `localStorage`のジョブIDから結果を表示する。完了・失敗は`sendPushToAll`で全購読端末へPush通知する
+  （`tag`はジョブごとに別。**VAPID未設定・通知未購読なら画面の表示だけが頼り**）。
+  - **ジョブはこのプロセスのメモリにだけ置く**（ZIPをDB・ディスクへ書かない#64の方針。`share-inbox.ts`と同じく
+    本体は1プロセス前提）。本番のNodeはヒープ128MB・320MBで再起動のため、1件の合計12MB・同時2件・
+    完了後10分で絞り、完了・失敗したZIPは即解放する。**上限を超える（413）か混み合っている（429）ときは、
+    画面が従来の`/api/image-mail/send`で1通ずつ送る**（この間は画面を閉じられない）。
+  - **ブラウザ→サーバーのアップロード中に閉じた場合は救えない**（通知も出ない）。そのため
+    アップロード中と1通ずつ送信中は`beforeunload`の離脱警告とWake Lock（画面スリープ防止）を使う。
+  - 再起動やTTL切れでジョブが無いとき（404）は「状態不明」と表示する。`idempotencyKey`は通ごとに固定なので、
+    再送しても二重送信にならない
 - **送信APIは`/api/internal/*`と違う認証にしている。** `/api/internal/weekly-report`はAIDE→
   Research Desk方向（共有シークレット）だが、`/api/image-mail/send`はブラウザ→Research Desk
   サーバー方向のため`getCurrentUser()`によるSupabaseセッション認証を使う。Research Desk→AIDE
@@ -980,7 +994,9 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
 ## 新着記事のPush通知（#231）
 
 日次収集（`POST /api/collection/daily`）で新規記事（`insertedCount`>0）が入った日に、購読済みの端末へ
-Web Pushで「今日の新着記事がN件あります」を送る。0件の日は送らない。タップで業界ニュースの未判定タブ（`/dashboard?triage=pending`。#476で新着記事画面を統合）を開く。
+Web Pushで「新着記事がN件あります」を送る。0件の日は送らない。**Codexの収集ジョブの取り込み
+（`reportCollectionSearchResult()`）と週報取り込み（`POST /api/internal/weekly-report`）でも、新規記事が
+入れば同じ通知を送る**（#491。同じ`tag`なので端末側では1件にまとまる）。タップで業界ニュースの未判定タブ（`/dashboard?triage=pending`。#476で新着記事画面を統合）を開く。
 
 - **`web-push`＋VAPID＋Service Worker（`public/sw.js`）。** issue-deckと同じ方式。SWは`push`表示と
   `notificationclick`だけで、`fetch`は扱わない（#68の方針のまま）。登録するのは設定画面の
@@ -1077,3 +1093,17 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 - 旧`DELIVERY`はマイグレーションで`EXTERIOR`へ移した。AIDE（`/api/internal/weekly-report`）と
   iOS共有（`/api/articles/shared`）が`EXTERIOR`を送るようになったため、旧値の読み替えは外した（#364）。旧`DELIVERY`・`?business=delivery`は不正値として扱う
 - 収集ジョブの出力は区分名をキーにできないため、次回の判定基準は`nextPolicies: [{business, policy}]`の配列で受ける
+
+## 社用メールの送信履歴（#492）
+
+`/dashboard/send-log`は、社用メールへ送った写真・メモ・記事の送信履歴を日別に出す画面（種別と「失敗のみ」で絞り込み、
+直近90日・最大300件）。サイドバーの「送信履歴」から開く（スマホは☰のドロワー内）。
+
+- **記録は送信APIが結果の確定ごとに1行書く**（`src/lib/send-log.ts`の`recordSendLog()`。`/api/image-mail/send`・
+  `/api/text-mail/send`・`/api/news-mail/send`）。テーブルは`mail_send_logs`。入力検証で弾いた要求は送信を試みていないので記録しない
+- **写真本体とメモ本文は保存しない**（#64の方針のまま）。残すのは種別・件名（191文字に切る）・成功/失敗・写真の枚数とZIPのバイト数・日時だけ。
+  メモの件名は本文の1行目が入るため、件名自体は機微になり得る。画面は`getCurrentUser()`で保護している
+- **記録の失敗は送信を失敗させない。** `recordSendLog()`は例外をログに出して握りつぶす
+- 写真の分割送信（#332）は1通ごとに1行で、件名は`(1/3)`付きのまま
+- 90日より古い行は表示しないだけで、物理削除はしていない
+- 日別まとめ・見出しなどの純粋ロジックは`src/lib/send-log-rules.ts`（Prisma非依存でテストあり）
