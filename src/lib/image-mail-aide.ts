@@ -1,5 +1,6 @@
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { buildImageMailZipFileName } from "@/lib/image-mail-zip-filename";
+import { recordSendLog } from "@/lib/send-log";
 import { getSharedToken } from "@/lib/shared-token";
 
 // research-desk→AIDE方向。aide-botへの通知（src/lib/aide-bot-notice.ts）と同じく、
@@ -46,6 +47,8 @@ export async function sendPartToAide(input: AidePartInput): Promise<AideSendOutc
   forwardForm.set("idempotencyKey", input.idempotencyKey.trim());
   forwardForm.set("zip", input.zip, buildImageMailZipFileName(sentTitle, new Date()));
 
+  const log = (success: boolean) => recordSendLog({ kind: "image", subject: sentTitle, success, imageCount: input.imageCount, zipBytes: input.zip.size });
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -58,10 +61,13 @@ export async function sendPartToAide(input: AidePartInput): Promise<AideSendOutc
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
       const message = body && typeof body === "object" && "message" in body && typeof body.message === "string" ? body.message : `AIDEへの送信に失敗しました（HTTP ${response.status}）`;
+      await log(false);
       return { ok: false, status: 502, error: "send_failed", message };
     }
+    await log(true);
     return { ok: true, body };
   } catch {
+    await log(false);
     return { ok: false, status: 502, error: "send_failed", message: "AIDEへの送信に失敗しました。しばらくしてから再試行してください" };
   } finally {
     clearTimeout(timeout);
