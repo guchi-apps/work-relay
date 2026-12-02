@@ -50,7 +50,7 @@ export function shouldNotifyNewArticles(insertedCount: number): boolean {
 export function buildNewArticlesPayload(insertedCount: number): PushPayload {
   return {
     title: "新着記事があります",
-    body: `今日の新着記事が${insertedCount}件あります。`,
+    body: `新着記事が${insertedCount}件あります。`,
     url: NEW_ARTICLES_URL,
     // 同じ通知が重なったときに端末側で1件へまとめる
     tag: "research-desk-new-articles",
