@@ -65,14 +65,14 @@ export async function POST(request: Request) {
     });
     const payload: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      await recordSendLog({ kind: "memo", subject: mail.subject, success: false });
+      await recordSendLog({ kind: "memo", subject: mail.subject, success: false, idempotencyKey: input.idempotencyKey });
       const message = payload && typeof payload === "object" && "message" in payload && typeof payload.message === "string" ? payload.message : `AIDEへの送信に失敗しました（HTTP ${response.status}）`;
       return json({ error: "send_failed", message }, 502);
     }
-    await recordSendLog({ kind: "memo", subject: mail.subject, success: true });
+    await recordSendLog({ kind: "memo", subject: mail.subject, success: true, idempotencyKey: input.idempotencyKey });
     return json({ ok: true, ...(payload && typeof payload === "object" ? payload : {}) }, 200);
   } catch {
-    await recordSendLog({ kind: "memo", subject: mail.subject, success: false });
+    await recordSendLog({ kind: "memo", subject: mail.subject, success: false, idempotencyKey: input.idempotencyKey });
     return json({ error: "send_failed", message: "AIDEへの送信に失敗しました。しばらくしてから再試行してください" }, 502);
   } finally {
     clearTimeout(timeout);

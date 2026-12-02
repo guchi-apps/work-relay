@@ -3,8 +3,9 @@
  * サーバーが続ける。画面を閉じても送り切り、結果はPush通知と状態取得で伝える。
  *
  * ZIPは**このプロセスのメモリにだけ**置く（DB・ディスクへは書かない。#64の方針）。完了・失敗した
- * 時点でZIPは解放し、状態だけを`IMAGE_MAIL_JOB_TTL_MS`のあいだ残す。再起動でジョブは消える
- * （画面は404を「状態不明」として扱い、同じidempotencyKeyで再送できる）。
+ * 時点でZIPは解放し、状態だけを`IMAGE_MAIL_JOB_TTL_MS`のあいだ残す。再起動でジョブは消える。
+ * 停止要求を受けたら`drain()`で送り切るのを待つが、待てる時間を超えた強制終了は救えない（#500）。
+ * 消えたとき画面は404を「状態不明」として扱い、同じidempotencyKeyで再送できる。
  * 本番はPM2のforkモード1プロセスなので、登録したプロセスと状態を読むプロセスが同じになる。
  *
  * 本番のNodeはヒープ128MB・320MBで再起動のため、置ける量は`share-inbox.ts`と同じ流儀で絞る。
@@ -19,6 +20,8 @@ export const IMAGE_MAIL_JOB_MAX_REQUEST_BYTES = IMAGE_MAIL_JOB_MAX_TOTAL_BYTES +
 export const IMAGE_MAIL_JOB_MAX_RUNNING = 2;
 /** 完了・失敗したジョブの状態を残す時間。 */
 export const IMAGE_MAIL_JOB_TTL_MS = 10 * 60 * 1000;
+/** 停止要求を受けてから、送信中のジョブを待つ上限。PM2の`kill_timeout`より短くする。 */
+export const IMAGE_MAIL_SHUTDOWN_WAIT_MS = 25_000;
 /** 状態だけのジョブを置いておく最大件数。 */
 const MAX_FINISHED_JOBS = 20;
 
@@ -79,6 +82,12 @@ export interface JobStore {
   get(id: string): JobSnapshot | null;
   /** テスト用: 実行中の送信がすべて終わるまで待つ。 */
   idle(): Promise<void>;
+  /**
+   * 再起動・停止の前に呼ぶ（#500）。以後の`create`は`busy`で断り（画面は1通ずつ送る経路へ戻る）、
+   * 実行中のジョブが終わる（完了通知まで含む）か`timeoutMs`が過ぎるまで待つ。
+   * 戻り値は待ちきれずに残った実行中ジョブの数（0なら全部送り切った）。
+   */
+  drain(timeoutMs: number): Promise<number>;
 }
 
 export function isJobRequestTooLarge(contentLength: string | null | undefined): boolean {
@@ -92,6 +101,7 @@ export function createJobStore(deps: JobStoreDeps): JobStore {
   const newId = deps.newId ?? (() => crypto.randomUUID());
   const jobs = new Map<string, JobEntry>();
   const running = new Set<Promise<void>>();
+  let draining = false;
 
   function purge() {
     const current = now();
@@ -149,6 +159,7 @@ export function createJobStore(deps: JobStoreDeps): JobStore {
   return {
     create({ title, width, partTotal, parts }) {
       purge();
+      if (draining) return { ok: false, reason: "busy" };
       if (parts.length === 0 || partTotal < parts.length) return { ok: false, reason: "invalid" };
       const total = parts.reduce((sum, part) => sum + part.zip.byteLength, 0);
       if (total > IMAGE_MAIL_JOB_MAX_TOTAL_BYTES) return { ok: false, reason: "too_large" };
@@ -185,6 +196,19 @@ export function createJobStore(deps: JobStoreDeps): JobStore {
     },
     async idle() {
       while (running.size > 0) await Promise.all([...running]);
+    },
+    async drain(timeoutMs) {
+      draining = true;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, timeoutMs);
+      });
+      try {
+        await Promise.race([this.idle(), timeout]);
+      } finally {
+        clearTimeout(timer);
+      }
+      return running.size;
     },
   };
 }

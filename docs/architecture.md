@@ -522,6 +522,11 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
     画面が従来の`/api/image-mail/send`で1通ずつ送る**（この間は画面を閉じられない）。
   - **ブラウザ→サーバーのアップロード中に閉じた場合は救えない**（通知も出ない）。そのため
     アップロード中と1通ずつ送信中は`beforeunload`の離脱警告とWake Lock（画面スリープ防止）を使う。
+  - **再起動のときは送り切ってから止まる（#500）。** PM2の停止要求（SIGINT/SIGTERM）を`src/instrumentation.ts`が受け、
+    `JobStore.drain()`で新規受付を断り（429→画面は1通ずつ送る経路）、実行中ジョブの送信と完了通知を最大25秒待ってから
+    終了する。Next.js既定の終了処理は待たずにexitするため、`deploy/ecosystem.config.js`で`NEXT_MANUAL_SIG_HANDLE`を
+    立てて終了を自前で担い、`kill_timeout`は25秒より長い30秒にしてある。**待ちきれない強制終了（`max_memory_restart`の
+    暴走・OOM・SIGKILL・サーバー再起動）では従来どおりジョブと通知が消える。** ZIPをメモリにしか置かない方針（#64）は変えない
   - 再起動やTTL切れでジョブが無いとき（404）は「状態不明」と表示する。`idempotencyKey`は通ごとに固定なので、
     再送しても二重送信にならない
 - **送信APIは`/api/internal/*`と違う認証にしている。** `/api/internal/weekly-report`はAIDE→

@@ -64,3 +64,17 @@ export function describeRow(row: SendLogRow): string {
   if (row.kind === "image" && row.imageCount !== null) parts.push(`${row.imageCount}枚${row.zipBytes !== null ? `・${formatBytes(row.zipBytes)}` : ""}`);
   return parts.join(" ・ ");
 }
+
+/** 冪等キーを`idempotencyKey`列（VARCHAR(191)）に収める。空ならnull（重複抑止の対象外）。 */
+export function normalizeIdempotencyKey(key: string | null | undefined): string | null {
+  const trimmed = (key ?? "").trim().slice(0, 191);
+  return trimmed ? trimmed : null;
+}
+
+/**
+ * 同じ冪等キーの行が既にあるとき、新しい結果で上書きするか。
+ * 失敗→成功（再送で届いた）だけ上書きし、成功済みの行を失敗や重複で書き換えない。
+ */
+export function shouldReplaceLog(existingSuccess: boolean, newSuccess: boolean): boolean {
+  return !existingSuccess && newSuccess;
+}
