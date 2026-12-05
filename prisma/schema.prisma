@@ -40,6 +40,7 @@ model IndustryBusiness {
 
   informations IndustryInformation[]
   policies     CollectionSearchPolicy[]
+  proposals    CollectionPolicyProposal[]
 
   @@map("industry_business")
 }
@@ -319,6 +320,58 @@ model CollectionSearchPolicy {
   updatedAt          DateTime         @updatedAt
 
   @@map("collection_search_policy")
+}
+
+enum PolicyProposalStatus {
+  QUEUED
+  RUNNING
+  READY
+  APPLIED
+  DISCARDED
+  FAILED
+}
+
+// 「AIに調整を依頼」で作る、判定基準・登録キーワード・除外キーワードの調整案（#508）。
+// 依頼のたびに1行積み、記事解析と同じ常駐ポーラーが案を作る（`src/lib/collection-policy-proposal.ts`）。
+// 案は`READY`で止まり、画面で差分を確かめて「登録し直す」（`APPLIED`）まで現在値を変えない。
+// `base*`はポーラーが取った時点の現在値で、登録し直すときに現在値と一致しなければ拒否する
+// （日次収集の自動見直し・除外キーワードの手編集で、案の前提が変わっていることがあるため）。
+model CollectionPolicyProposal {
+  id                      String               @id @default(cuid())
+  business                String               @db.VarChar(32)
+  businessDef             IndustryBusiness     @relation(fields: [business], references: [key])
+  // 区分ごとに作成中（QUEUED・RUNNING）を1本に絞る鍵。作成中だけ区分のキーが入り、終了時にnullへ戻す。
+  activeKey               String?              @unique @db.VarChar(32)
+  status                  PolicyProposalStatus @default(QUEUED)
+  instruction             String               @db.Text
+  queuedAt                DateTime             @default(now())
+  startedAt               DateTime?
+  finishedAt              DateTime?
+  leaseExpiresAt          DateTime?
+  workerHost              String?
+  failureKind             AnalysisFailureKind?
+  failureMessage          String?              @db.Text
+  basePolicy              String?              @db.Text
+  baseFeeds               Json?
+  baseExcludeKeywords     Json?
+  proposedPolicy          String?              @db.Text
+  proposedFeeds           Json?
+  proposedExcludeKeywords Json?
+  explanation             String?              @db.Text
+  resolvedAt              DateTime?
+  model                   String?
+  codexAuthMode           String?
+  durationMs              Int?
+  inputTokens             Int?
+  outputTokens            Int?
+  cacheReadTokens         Int?
+  cacheWriteTokens        Int?
+  createdAt               DateTime             @default(now())
+  updatedAt               DateTime             @updatedAt
+
+  @@index([status, queuedAt])
+  @@index([business, queuedAt])
+  @@map("collection_policy_proposals")
 }
 
 // 新着記事のPush通知（#231）の購読。端末（ブラウザ・ホーム画面アプリ）ごとに1行。

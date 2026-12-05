@@ -8,7 +8,6 @@ export type CollectionSearchBusiness = string;
 async function defaultPolicyOf(business: CollectionSearchBusiness): Promise<string> {
   return findBusiness(await getBusinesses(), business)?.defaultPolicy ?? "";
 }
-const INSTRUCTION_LIMIT = 1000;
 
 export type CollectionSearchPolicyView = { business: CollectionSearchBusiness; policy: string; pendingInstruction: string | null; updatedAt: Date };
 
@@ -22,14 +21,6 @@ export async function getCollectionSearchPolicies(): Promise<Record<CollectionSe
   const businesses = await getBusinesses();
   const views = await Promise.all(businesses.map((def) => getCollectionSearchPolicy(def.key)));
   return Object.fromEntries(businesses.map((def, index) => [def.key, views[index]]));
-}
-
-export async function requestCollectionSearchPolicyAdjustment(business: CollectionSearchBusiness, instruction: string): Promise<CollectionSearchPolicyView | null> {
-  const text = instruction.trim().slice(0, INSTRUCTION_LIMIT);
-  if (!text) return null;
-  return prisma.collectionSearchPolicy.upsert({
-    where: { business }, create: { business, policy: await defaultPolicyOf(business), pendingInstruction: text }, update: { pendingInstruction: text },
-  });
 }
 
 /**
