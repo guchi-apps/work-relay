@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { canAcceptReport, classifyFailure, FAILURE_MESSAGE_LIMIT, isDuplicateJobError, leaseExpiresAtForSlot, LEASE_SECONDS, MAX_CLAIM_JOBS, MISSING_SUMMARY_BATCH, missingSummaryCutoff, shouldAutoExcludeFromWeekly, truncateFailureMessage, type FailureKindValue, type FailureSignal, type JobStatusValue } from "@/lib/analysis-job-rules";
 import { tokenColumns, type TokenUsage } from "@/lib/ai-usage";
 import { claimCollectionSearchJobs, releaseExpiredCollectionSearchLeases, reportCollectionSearchResult } from "@/lib/collection-search";
+import { claimPolicyProposalJobs, isPolicyProposalJob, releaseExpiredPolicyProposalLeases, reportPolicyProposalResult } from "@/lib/collection-policy-proposal";
 import { getBusinesses } from "@/lib/businesses";
 import { buildAnalysisPrompt, buildOutputSchema, parseAnalysisPayload, parseAnnouncedOn, type AnalysisImportanceValue, type AnalysisPeerArticle, type AnalysisRelevanceValue } from "@/lib/analysis-prompt";
 import { getWeekRange, weekCondition } from "@/lib/industry-information";
@@ -91,7 +92,7 @@ export async function enqueueMissingSummaryAnalyses(now = new Date()): Promise<n
  * `articleId`は記事解析のときだけ入り、それ以外ではnullになる。`timeoutSeconds`は実行上限を
  * 既定（記事1件ぶん）より長くしたいジョブ（収集）だけが持つ。
  */
-export type ClaimedJob = { jobId: string; kind: "article" | "collection_search"; articleId: string | null; articleTitle: string; prompt: string; outputSchema: Record<string, unknown>; leaseExpiresAt: string; timeoutSeconds?: number };
+export type ClaimedJob = { jobId: string; kind: "article" | "collection_search" | "policy_proposal"; articleId: string | null; articleTitle: string; prompt: string; outputSchema: Record<string, unknown>; leaseExpiresAt: string; timeoutSeconds?: number };
 export type ClaimInput = { host: string; maxJobs: number; codexAuthMode: string | null; codexVersion: string | null };
 
 /**
@@ -121,12 +122,18 @@ export async function claimAnalysisJobs(input: ClaimInput, now = new Date()): Pr
   });
   await releaseExpiredLeases(now);
   await releaseExpiredCollectionSearchLeases(now);
+  await releaseExpiredPolicyProposalLeases(now);
 
   const take = Math.min(Math.max(input.maxJobs, 0), MAX_CLAIM_JOBS);
   if (take === 0) return [];
 
-  const candidates = await prisma.articleAnalysisJob.findMany({ where: { status: "QUEUED" }, orderBy: { queuedAt: "asc" }, take, select: { id: true, articleId: true } });
   const claimed: ClaimedJob[] = [];
+  // 判定基準の調整案（#508）は、画面で人が結果を待っている。記事の解析より先に取る。
+  for (const proposal of await claimPolicyProposalJobs(input.host, take, now)) {
+    claimed.push({ jobId: proposal.jobId, kind: "policy_proposal", articleId: null, articleTitle: proposal.label, prompt: proposal.prompt, outputSchema: proposal.outputSchema, leaseExpiresAt: proposal.leaseExpiresAt, timeoutSeconds: proposal.timeoutSeconds });
+  }
+
+  const candidates = claimed.length < take ? await prisma.articleAnalysisJob.findMany({ where: { status: "QUEUED" }, orderBy: { queuedAt: "asc" }, take: take - claimed.length, select: { id: true, articleId: true } }) : [];
 
   const businesses = await getBusinesses();
   for (const candidate of candidates) {
@@ -194,6 +201,11 @@ export async function reportAnalysisResult(input: ReportInput, now = new Date())
   // 記事解析のジョブに無ければ業界ニュースの収集として扱う。
   // ポーラーはどれもjobIdだけを送ってくるため、振り分けはここで行う（報告APIの契約は変えない）。
   if (!job) {
+    if (await isPolicyProposalJob(input.jobId)) {
+      const result = await reportPolicyProposalResult(input, now);
+      // 報告APIの応答はジョブ状態の語彙で返す（案が出来た＝完了）。
+      return result.ok ? { ok: true, status: result.status === "READY" ? "COMPLETED" : "FAILED" } : result;
+    }
     return reportCollectionSearchResult(input, now);
   }
   // 期限切れで一度QUEUEDへ戻ったジョブへ、遅れて届いた結果は捨てる（次の実行が正になる）。

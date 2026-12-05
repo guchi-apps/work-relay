@@ -115,6 +115,46 @@ export function normalizeExcludeKeywords(value: unknown): string[] {
   return result.slice(0, 100);
 }
 
+/** 登録キーワード（RSS検索語）1件の長さ・件数の上限（#508。AIの調整案で増減できるようにしたため）。 */
+export const FEED_QUERY_LIMIT = 500;
+export const FEED_NAME_LIMIT = 100;
+export const FEED_COUNT_LIMIT = 10;
+
+/** 同じ検索語かどうかの判定に使う鍵。名前は表示用なので含めない。 */
+export function feedKey(feed: Pick<BusinessFeed, "query" | "lang">): string {
+  return `${feed.lang}\n${normalizeForMatch(feed.query.trim().replace(/\s+/g, " "))}`;
+}
+
+/** 登録キーワードの入力を整える。形の合わないもの・空・重複・上限超えを落とし、名前が無ければ検索語から付ける。 */
+export function normalizeFeeds(value: unknown): BusinessFeed[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const result: BusinessFeed[] = [];
+  for (const item of value) {
+    if (typeof item !== "object" || item === null) continue;
+    const { name, query, lang } = item as Record<string, unknown>;
+    if (typeof query !== "string" || (lang !== "ja" && lang !== "en")) continue;
+    const text = query.trim().replace(/\s+/g, " ").slice(0, FEED_QUERY_LIMIT);
+    if (text === "") continue;
+    const feed: BusinessFeed = { name: (typeof name === "string" && name.trim() !== "" ? name.trim() : text).slice(0, FEED_NAME_LIMIT), query: text, lang };
+    const key = feedKey(feed);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(feed);
+  }
+  return result.slice(0, FEED_COUNT_LIMIT);
+}
+
+/** 登録キーワードが（順番・名前も含めて）同じか。調整案の前提が変わっていないかの確認に使う。 */
+export function sameFeeds(a: readonly BusinessFeed[], b: readonly BusinessFeed[]): boolean {
+  return a.length === b.length && a.every((feed, index) => feed.name === b[index].name && feed.query === b[index].query && feed.lang === b[index].lang);
+}
+
+/** 除外キーワードが（順番も含めて）同じか。 */
+export function sameWords(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((word, index) => word === b[index]);
+}
+
 /** 除外語に当たる記事か。全角半角・大文字小文字を区別せず、部分一致で判定する。 */
 export function matchExcludeKeyword(excludeKeywords: readonly string[], ...texts: (string | null | undefined)[]): string | null {
   const haystack = normalizeForMatch(texts.filter((text): text is string => !!text).join("\n"));

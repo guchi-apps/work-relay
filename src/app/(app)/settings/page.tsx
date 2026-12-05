@@ -6,21 +6,22 @@ import PushToggle from "@/components/PushToggle";
 import CollectionSearchSettings, { type BusinessPolicyProps } from "@/components/CollectionSearchSettings";
 import { getCollectionSearchPolicies } from "@/lib/collection-search-settings";
 import { getBusinesses } from "@/lib/businesses";
+import { getOpenPolicyProposals } from "@/lib/collection-policy-proposal";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   if (user.status === "unavailable") return <section className="content"><div className="empty-state"><p>認証状態を確認できませんでした。しばらくしてから再読み込みしてください。</p></div></section>;
   if (user.status === "unauthenticated") redirect("/login");
-  const [policies, defs] = await Promise.all([getCollectionSearchPolicies(), getBusinesses()]);
+  const [policies, defs, proposals] = await Promise.all([getCollectionSearchPolicies(), getBusinesses(), getOpenPolicyProposals()]);
   const businesses: BusinessPolicyProps[] = defs.map((def) => ({
     business: def.key,
     label: def.label,
     policy: policies[def.key].policy,
     updatedAt: policies[def.key].updatedAt.toISOString(),
-    pendingInstruction: policies[def.key].pendingInstruction,
     scope: def.scope,
-    feedQueries: def.feeds.map((feed) => feed.query),
+    feeds: def.feeds,
     excludeKeywords: def.excludeKeywords,
+    proposal: proposals[def.key] ?? null,
   }));
 
   return <section className="content"><Link className="breadcrumb" href="/dashboard">‹　業界ニュースへ戻る</Link><header className="page-header"><div><p className="eyebrow">SETTINGS</p><h1>設定</h1><p className="lead">アカウント情報の確認と、アプリの更新履歴をまとめて確認できます。</p></div></header>
