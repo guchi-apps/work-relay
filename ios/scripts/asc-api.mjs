@@ -4,7 +4,7 @@
 //
 //   node ios/scripts/asc-api.mjs build-exists   --version 4.30.0 --build 1234
 //   node ios/scripts/asc-api.mjs wait-and-assign --version 4.30.0 --build 1234
-//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true]   （#975。--version/--build は不要）
+//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true] [--min-age-minutes N] [--keychain-pem file]   （#975・#518。--version/--build は不要）
 //
 // 環境変数: ASC_KEY_ID・ASC_ISSUER_ID・ASC_KEY_P8（.p8 の中身をbase64にした1行）
 //   TESTFLIGHT_GROUP（内部グループ名。省略時は内部グループが1つだけなら自動で選ぶ）
@@ -16,7 +16,8 @@
 //   2=待ちきれなかった（Appleの処理が遅い。再実行で続きから確かめられる）
 //   1=それ以外の失敗（認証・処理失敗・割当て失敗）
 
-import { createPrivateKey, sign } from "node:crypto";
+import { X509Certificate, createPrivateKey, sign } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const API = "https://api.appstoreconnect.apple.com";
@@ -70,6 +71,44 @@ export function pickApiCreatedDevCertificates(certs) {
   return certs.filter(
     (c) => /DEVELOPMENT$/.test(c.attributes?.certificateType ?? "") && isCreatedViaApi(c.attributes)
   );
+}
+
+/** PEM（複数可）から証明書のシリアル番号（大文字16進・先頭の0なし）の集合を作る。 */
+export function serialsFromPem(pemText) {
+  const blocks = pemText.match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
+  return new Set(blocks.map((b) => normalizeSerial(new X509Certificate(b).serialNumber)));
+}
+
+function normalizeSerial(s) {
+  return String(s).toUpperCase().replace(/^0+/, "");
+}
+
+function parseCert(c) {
+  const content = c.attributes?.certificateContent;
+  return content ? new X509Certificate(Buffer.from(content, "base64")) : null;
+}
+
+/** 失効させる証明書を絞る（#518）。同じチームを共用する他アプリの実行が作った署名中の証明書を消さないため、
+ *  minAgeMinutes＝発行からN分以上たったものだけ（署名の前。進行中の実行の証明書は新しい）、
+ *  keychainSerials＝この実行のキーチェーンにあるものだけ（署名の後。自分が作ったものだけ）。
+ *  条件を読み取れない証明書（内容が無い・読めない）は、条件が指定されているときは対象にしない。 */
+export function selectCertificatesToRevoke(certs, { minAgeMinutes, keychainSerials, now = Date.now() } = {}) {
+  return pickApiCreatedDevCertificates(certs).filter((c) => {
+    if (minAgeMinutes === undefined && !keychainSerials) return true;
+    let x509;
+    try {
+      x509 = parseCert(c);
+    } catch {
+      return false;
+    }
+    if (!x509) return false;
+    if (minAgeMinutes !== undefined) {
+      const issued = new Date(x509.validFrom).getTime();
+      if (!(now - issued >= minAgeMinutes * 60_000)) return false;
+    }
+    if (keychainSerials && !keychainSerials.has(normalizeSerial(x509.serialNumber))) return false;
+    return true;
+  });
 }
 
 class AscClient {
@@ -197,10 +236,15 @@ async function waitAndAssign(client, { version, build, bundleId, groupName }) {
 
 /** 使い捨てランナーでは秘密鍵が残らず、アーカイブのたびに Development 証明書が Apple 側へ溜まって上限に達する（#966・#975）。
  *  署名の前後に呼び、API作成の Development 証明書をRevokeする。 */
-async function revokeApiDevCerts(client, { dryRun }) {
+async function revokeApiDevCerts(client, { dryRun, minAgeMinutes, keychainPem }) {
   const certs = (await client.request("GET", "/v1/certificates?limit=200")).data ?? [];
-  const targets = pickApiCreatedDevCertificates(certs);
-  console.log(`証明書 ${certs.length} 件のうち、API作成の Development 証明書は ${targets.length} 件`);
+  const keychainSerials = keychainPem ? serialsFromPem(readFileSync(keychainPem, "utf8")) : undefined;
+  const targets = selectCertificatesToRevoke(certs, { minAgeMinutes, keychainSerials });
+  const conds = [
+    minAgeMinutes !== undefined ? `発行から${minAgeMinutes}分以上` : null,
+    keychainSerials ? `この実行のキーチェーンにある（${keychainSerials.size}件）` : null,
+  ].filter(Boolean);
+  console.log(`証明書 ${certs.length} 件のうち、失効させる対象（API作成の Development 証明書${conds.length ? "・" + conds.join("・") : ""}）は ${targets.length} 件`);
   for (const c of targets) {
     if (dryRun) {
       console.log(`  （dry-run）${c.id} を失効させます`);
@@ -223,7 +267,16 @@ async function main() {
   const client = new AscClient(process.env);
   const bundleId = process.env.BUNDLE_ID || "com.gucchii.workrelay";
   if (command === "revoke-api-dev-certs") {
-    await revokeApiDevCerts(client, { dryRun: opts["dry-run"] === "true" });
+    let minAgeMinutes;
+    if (opts["min-age-minutes"] !== undefined) {
+      minAgeMinutes = Number(opts["min-age-minutes"]);
+      if (!Number.isFinite(minAgeMinutes) || minAgeMinutes < 0) throw new Error("--min-age-minutes は0以上の数で指定してください");
+    }
+    await revokeApiDevCerts(client, {
+      dryRun: opts["dry-run"] === "true",
+      minAgeMinutes,
+      keychainPem: opts["keychain-pem"],
+    });
     return;
   }
   if (!opts.version || !opts.build) {
