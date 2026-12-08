@@ -79,3 +79,10 @@ test("署名に成功したのに失効の対象が0件のときだけ警告す�
   assert.equal(missingTargetsWarning({ expectTargets: true, targetCount: 1 }), null);
   assert.equal(missingTargetsWarning({ expectTargets: false, targetCount: 0 }), null);
 });
+
+test("警告の分数は、署名の前の掃除の --min-age-minutes と揃える（#527）", () => {
+  const workflow = readFileSync(new URL("../../.github/workflows/ios-testflight.yml", import.meta.url), "utf8");
+  const minutes = workflow.match(/--min-age-minutes (\d+)/)?.[1];
+  assert.ok(minutes);
+  assert.ok(missingTargetsWarning({ expectTargets: true, targetCount: 0 }).includes(`発行から${minutes}分以上`));
+});
