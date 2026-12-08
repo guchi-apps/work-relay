@@ -129,6 +129,7 @@ jobs:
         run: node ios/scripts/asc-api.mjs revoke-api-dev-certs --min-age-minutes 120
 
       - name: 署名・アーカイブ
+        id: archive
         run: |
           # 版番号はpackage.jsonのversionをここで注入する（pbxprojのMARKETING_VERSIONはリリースのバンプで
           # 追従しないため、ずれていても配布は止めない。ios/README.md参照）
@@ -181,7 +182,9 @@ jobs:
         run: |
           # この実行のキーチェーンにある証明書だけを失効させる（他アプリの実行が作った証明書を消さない。#518）
           security find-certificate -a -c "Created via API" -p > "$RUNNER_TEMP/own-certs.pem" || true
-          node ios/scripts/asc-api.mjs revoke-api-dev-certs --keychain-pem "$RUNNER_TEMP/own-certs.pem"
+          # 署名に成功したのに対象が0件なら警告を出す（#522）
+          node ios/scripts/asc-api.mjs revoke-api-dev-certs --keychain-pem "$RUNNER_TEMP/own-certs.pem" \
+            --expect-targets "${{ steps.archive.outcome == 'success' }}"
 
       - name: APIキーを消す
         if: always()

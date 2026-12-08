@@ -4,7 +4,7 @@
 //
 //   node ios/scripts/asc-api.mjs build-exists   --version 4.30.0 --build 1234
 //   node ios/scripts/asc-api.mjs wait-and-assign --version 4.30.0 --build 1234
-//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true] [--min-age-minutes N] [--keychain-pem file]   （#975・#518。--version/--build は不要）
+//   node ios/scripts/asc-api.mjs revoke-api-dev-certs [--dry-run true] [--min-age-minutes N] [--keychain-pem file] [--expect-targets true]   （#975・#518・#522。--version/--build は不要）
 //
 // 環境変数: ASC_KEY_ID・ASC_ISSUER_ID・ASC_KEY_P8（.p8 の中身をbase64にした1行）
 //   TESTFLIGHT_GROUP（内部グループ名。省略時は内部グループが1つだけなら自動で選ぶ）
@@ -109,6 +109,13 @@ export function selectCertificatesToRevoke(certs, { minAgeMinutes, keychainSeria
     if (keychainSerials && !keychainSerials.has(normalizeSerial(x509.serialNumber))) return false;
     return true;
   });
+}
+
+/** 署名に成功した実行は Development 証明書を作っているので、署名の後の対象0件は「見つけられていない」ことを
+ *  示す（#522）。失効漏れが成功のまま埋もれないよう、runに出す警告を返す。 */
+export function missingTargetsWarning({ expectTargets, targetCount }) {
+  if (!expectTargets || targetCount > 0) return null;
+  return "::warning::署名で作られた Development 証明書が失効の対象に見つかりませんでした。security find-certificate の結果を確認してください（残った証明書は次回の署名の前に失効します）";
 }
 
 class AscClient {
@@ -236,7 +243,7 @@ async function waitAndAssign(client, { version, build, bundleId, groupName }) {
 
 /** 使い捨てランナーでは秘密鍵が残らず、アーカイブのたびに Development 証明書が Apple 側へ溜まって上限に達する（#966・#975）。
  *  署名の前後に呼び、API作成の Development 証明書をRevokeする。 */
-async function revokeApiDevCerts(client, { dryRun, minAgeMinutes, keychainPem }) {
+async function revokeApiDevCerts(client, { dryRun, minAgeMinutes, keychainPem, expectTargets }) {
   const certs = (await client.request("GET", "/v1/certificates?limit=200")).data ?? [];
   const keychainSerials = keychainPem ? serialsFromPem(readFileSync(keychainPem, "utf8")) : undefined;
   const targets = selectCertificatesToRevoke(certs, { minAgeMinutes, keychainSerials });
@@ -245,6 +252,8 @@ async function revokeApiDevCerts(client, { dryRun, minAgeMinutes, keychainPem })
     keychainSerials ? `この実行のキーチェーンにある（${keychainSerials.size}件）` : null,
   ].filter(Boolean);
   console.log(`証明書 ${certs.length} 件のうち、失効させる対象（API作成の Development 証明書${conds.length ? "・" + conds.join("・") : ""}）は ${targets.length} 件`);
+  const warning = missingTargetsWarning({ expectTargets, targetCount: targets.length });
+  if (warning) console.log(warning);
   for (const c of targets) {
     if (dryRun) {
       console.log(`  （dry-run）${c.id} を失効させます`);
@@ -276,6 +285,7 @@ async function main() {
       dryRun: opts["dry-run"] === "true",
       minAgeMinutes,
       keychainPem: opts["keychain-pem"],
+      expectTargets: opts["expect-targets"] === "true",
     });
     return;
   }
