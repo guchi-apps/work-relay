@@ -115,7 +115,7 @@ export function selectCertificatesToRevoke(certs, { minAgeMinutes, keychainSeria
  *  示す（#522）。失効漏れが成功のまま埋もれないよう、runに出す警告を返す。 */
 export function missingTargetsWarning({ expectTargets, targetCount }) {
   if (!expectTargets || targetCount > 0) return null;
-  return "::warning::署名で作られた Development 証明書が失効の対象に見つかりませんでした。security find-certificate の結果を確認してください（残った証明書は次回の署名の前に失効します）";
+  return "::warning::署名で作られた Development 証明書が失効の対象に見つかりませんでした。security find-certificate の結果を確認してください（残った証明書は、発行から120分以上たった後の署名の前の掃除で失効します）";
 }
 
 class AscClient {
