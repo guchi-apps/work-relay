@@ -30,7 +30,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { selectCertificatesToRevoke, serialsFromPem } from "./asc-api.mjs";
+import { missingTargetsWarning, selectCertificatesToRevoke, serialsFromPem } from "./asc-api.mjs";
 
 function makeCert(daysAgo, serial) {
   const dir = mkdtempSync(join(tmpdir(), "cert-"));
@@ -72,4 +72,10 @@ test("内容が読めない証明書は条件指定時に対象外、条件な�
   const c = { id: "x", attributes: { certificateType: "DEVELOPMENT", displayName: "Created via API" } };
   assert.equal(selectCertificatesToRevoke([c], { minAgeMinutes: 1 }).length, 0);
   assert.equal(selectCertificatesToRevoke([c]).length, 1);
+});
+
+test("署名に成功したのに失効の対象が0件のときだけ警告する", () => {
+  assert.match(missingTargetsWarning({ expectTargets: true, targetCount: 0 }), /^::warning::/);
+  assert.equal(missingTargetsWarning({ expectTargets: true, targetCount: 1 }), null);
+  assert.equal(missingTargetsWarning({ expectTargets: false, targetCount: 0 }), null);
 });
