@@ -40,18 +40,41 @@ export async function registerNativeDevice(status: NativePushStatus): Promise<vo
   if (!response.ok) throw new Error(String(response.status));
 }
 
-/** 画面に出す状態。`unregistered`は、アプリ側はオンだがサーバーへ登録できていない */
+/** 画面に出す状態。`unregistered`は、アプリ側はオンだがサーバーへ登録できていない（端末トークンを取れない場合を含む） */
 export type NativePushPhase = NativePushStatus["state"] | "unregistered";
 
 /** アプリ側がオンでも、サーバーへ登録できたと確かめるまで「受け取っている」と表示しない */
 export async function confirmNativePush(status: NativePushStatus): Promise<NativePushPhase> {
   if (status.state !== "on") return status.state;
+  if (!status.token) return "unregistered";
   try {
     await registerNativeDevice(status);
     return "on";
   } catch {
     return "unregistered";
   }
+}
+
+/**
+ * この端末の通知をオフにする。サーバーの登録解除は失敗しても止めない（圏外などで解除できないと
+ * オフにできなくなる）。アプリ側で受信を止めれば端末へは届かない。
+ */
+export async function disableNativePush(): Promise<NativePushStatus> {
+  const { token } = await callNativePush("status");
+  if (token) {
+    try {
+      await fetch("/api/notifications/apns", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
+        // 応答が返らないまま、オフの操作を待たせない
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch {
+      // サーバーに残った登録は、同じ端末でオンにし直すと上書きされる
+    }
+  }
+  return callNativePush("disable");
 }
 
 /** アイコンバッジを未判定の件数に合わせる。失敗しても画面の操作は止めない */

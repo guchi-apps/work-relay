@@ -70,7 +70,8 @@ final class PushBridge: NSObject {
         case .notDetermined:
             return ["state": "off"]
         default:
-            guard let token = await deviceToken() else { return ["state": "off"] }
+            // トークンを取れなくても設定はオン。トークン無しで返し、Web側が「登録できていない」と表示する
+            guard let token = await deviceToken() else { return ["state": "on"] }
             return ["state": "on", "token": token, "environment": Self.environment]
         }
     }

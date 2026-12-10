@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { callNativePush, confirmNativePush, syncNativeBadge, type NativePushPhase } from "@/lib/native-push";
+import {
+  callNativePush,
+  confirmNativePush,
+  disableNativePush,
+  syncNativeBadge,
+  type NativePushPhase,
+} from "@/lib/native-push";
 
 type Phase = "checking" | "unconfigured" | "error" | NativePushPhase;
 
@@ -66,16 +72,7 @@ export default function NativePushToggle() {
 
   const disable = () =>
     run(async () => {
-      const { token } = await callNativePush("status");
-      if (token) {
-        const response = await fetch("/api/notifications/apns", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        if (!response.ok) throw new Error(String(response.status));
-      }
-      setPhase((await callNativePush("disable")).state);
+      setPhase((await disableNativePush()).state);
     }, "通知をオフにできませんでした。しばらくしてからもう一度お試しください。");
 
   const sendTest = () =>
