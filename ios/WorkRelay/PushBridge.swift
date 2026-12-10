@@ -27,7 +27,7 @@ final class PushBridge: NSObject {
         didSet { flushPendingPath() }
     }
     private var pendingPath: String?
-    private var tokenWaiters: [CheckedContinuation<String?, Never>] = []
+    private var tokenWaiters: [UUID: CheckedContinuation<String?, Never>] = [:]
 
     private var isEnabled: Bool {
         get { UserDefaults.standard.bool(forKey: Self.enabledKey) }
@@ -78,21 +78,23 @@ final class PushBridge: NSObject {
     // MARK: - 端末トークン
 
     private func deviceToken() async -> String? {
-        await withCheckedContinuation { continuation in
-            tokenWaiters.append(continuation)
+        let id = UUID()
+        return await withCheckedContinuation { continuation in
+            tokenWaiters[id] = continuation
             UIApplication.shared.registerForRemoteNotifications()
-            // 圏外などでOSがどちらのコールバックも返さないことがある。待ち続けない
+            // 圏外などでOSがどちらのコールバックも返さないことがある。待ち続けない。
+            // 打ち切るのは自分の待ちだけ（後から来た待ちは、それぞれ10秒待つ）
             Task {
                 try? await Task.sleep(for: .seconds(10))
-                self.resolveToken(nil)
+                self.tokenWaiters.removeValue(forKey: id)?.resume(returning: nil)
             }
         }
     }
 
     func resolveToken(_ token: String?) {
         let waiters = tokenWaiters
-        tokenWaiters = []
-        for waiter in waiters { waiter.resume(returning: token) }
+        tokenWaiters = [:]
+        for waiter in waiters.values { waiter.resume(returning: token) }
     }
 
     // MARK: - 通知のタップ

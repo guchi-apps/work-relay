@@ -109,6 +109,10 @@ git archive HEAD ios | ssh guchimac-mini 'd=$(mktemp -d) && tar x -C "$d" && xco
 - App ID `com.gucchii.workrelay`の**Push Notifications**機能が要ります。署名で失敗する場合は、Developerサイトの
   Identifiersで有効にして（本人のログインが要る）、失敗したrunを再実行します
 - `aps-environment`はファイルでは`development`のままにします（配布の書き出しで`production`になります）
+- 配布したビルドの値は、App Store Connect APIの`GET /v1/builds?…&include=buildBundles`が返す`entitlements`で
+  確かめられます（#543。ビルド2901で`production`。共有拡張に`aps-environment`が無いのは正しい）
+- APNsの鍵・鍵ID・チームIDは、端末が無くても確かめられます。`api.push.apple.com`の存在しないトークン
+  （`0`を64桁）へ送り、`400 BadDeviceToken`なら認証は通っています（誤りなら`403 InvalidProviderToken`）。誰にも届きません
 
 ### 実機確認（TestFlightのビルドで）
 
