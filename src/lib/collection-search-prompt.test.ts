@@ -67,6 +67,13 @@ describe("buildCollectionSearchPrompt", () => {
     assert.equal(articleLimitFor("EXTERIOR"), COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
   });
 
+  it("区分ごとの重点と除外を固定ルールとして渡す（#532）", () => {
+    const prompt = buildCollectionSearchPrompt(NOW);
+    assert.ok(prompt.includes("宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報"));
+    assert.ok(prompt.includes("新しい要素"));
+    assert.ok(prompt.includes("Geminiの記事は採用しません"));
+  });
+
   it("URLを推測で作らせない", () => {
     assert.ok(buildCollectionSearchPrompt(NOW).includes("URLを推測で作らない"));
   });
