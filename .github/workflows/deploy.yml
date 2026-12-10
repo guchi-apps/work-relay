@@ -118,6 +118,9 @@ jobs:
       VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+      APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+      APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+      APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
       AIDE_BOT_URL: ${{ vars.AIDE_BOT_URL }}
       AIDE_BOT_TOKEN: ${{ secrets.AIDE_BOT_TOKEN }}
       AIDE_BOT_EMAIL: ${{ secrets.AIDE_BOT_EMAIL }}
@@ -217,6 +220,9 @@ jobs:
       VAPID_PUBLIC_KEY: ${{ secrets.VAPID_PUBLIC_KEY }}
       VAPID_PRIVATE_KEY: ${{ secrets.VAPID_PRIVATE_KEY }}
       VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+      APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+      APNS_TEAM_ID: ${{ secrets.APNS_TEAM_ID }}
+      APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
       AIDE_BOT_URL: ${{ vars.AIDE_BOT_URL }}
       AIDE_BOT_TOKEN: ${{ secrets.AIDE_BOT_TOKEN }}
       AIDE_BOT_EMAIL: ${{ secrets.AIDE_BOT_EMAIL }}
@@ -292,6 +298,9 @@ jobs:
           VAPID_PUBLIC_KEY: ${{ env.VAPID_PUBLIC_KEY }}
           VAPID_PRIVATE_KEY: ${{ env.VAPID_PRIVATE_KEY }}
           VAPID_SUBJECT: ${{ env.VAPID_SUBJECT }}
+          APNS_KEY_ID: ${{ env.APNS_KEY_ID }}
+          APNS_TEAM_ID: ${{ env.APNS_TEAM_ID }}
+          APNS_KEY_P8: ${{ env.APNS_KEY_P8 }}
           AIDE_BOT_URL: ${{ env.AIDE_BOT_URL }}
           AIDE_BOT_TOKEN: ${{ env.AIDE_BOT_TOKEN }}
           AIDE_BOT_EMAIL: ${{ env.AIDE_BOT_EMAIL }}
@@ -308,12 +317,16 @@ jobs:
           # マイグレーション専用ユーザー（DDL権限あり）が未設定のときは通常ユーザーで流す。
           # 空のまま送るとgateはマイグレーションを黙って飛ばすため、必ず値を入れて送る。
           MIGRATE_DATABASE_URL="${MIGRATE_DATABASE_URL:-$DATABASE_URL}"
+          # APNsの鍵がPEMのまま（複数行）登録されていても送れるよう、base64の1行にする（アプリは両方読める）
+          case "$APNS_KEY_P8" in
+            *$'\n'*) APNS_KEY_P8="$(printf '%s' "$APNS_KEY_P8" | base64 -w0)" ;;
+          esac
           # gateは標準入力を1行1変数（KEY=VALUE）で受けるため、改行を含む値は送れない。
           for name in DATABASE_URL MIGRATE_DATABASE_URL NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY \
             ALLOWED_GOOGLE_EMAILS INTERNAL_API_KEY ANALYSIS_WORKER_SECRET OPS_API_TOKEN COLLECTION_CRON_SECRET \
             SHARE_SHORTCUT_TOKEN NATIVE_AUTH_ENCRYPTION_KEY VAPID_PUBLIC_KEY VAPID_PRIVATE_KEY VAPID_SUBJECT AIDE_BOT_URL AIDE_BOT_TOKEN \
             AIDE_BOT_EMAIL AIDE_IMAGE_MAIL_URL AIDE_IMAGE_MAIL_TOKEN AIDE_NEWS_MAIL_URL AIDE_NEWS_MAIL_TOKEN \
-            AIDE_TEXT_MAIL_URL AIDE_TEXT_MAIL_TOKEN SHARED_TOKEN_API_SECRET ISSUE_DECK_URL; do
+            AIDE_TEXT_MAIL_URL AIDE_TEXT_MAIL_TOKEN SHARED_TOKEN_API_SECRET ISSUE_DECK_URL APNS_KEY_ID APNS_TEAM_ID APNS_KEY_P8; do
             case "${!name}" in
               *$'\n'*) echo "::error::${name} が改行を含むためgateへ送れません"; exit 1 ;;
             esac
@@ -340,6 +353,9 @@ jobs:
             printf '%s\n' "VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY}"
             printf '%s\n' "VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY}"
             printf '%s\n' "VAPID_SUBJECT=${VAPID_SUBJECT}"
+            printf '%s\n' "APNS_KEY_ID=${APNS_KEY_ID}"
+            printf '%s\n' "APNS_TEAM_ID=${APNS_TEAM_ID}"
+            printf '%s\n' "APNS_KEY_P8=${APNS_KEY_P8}"
             printf '%s\n' "AIDE_BOT_URL=${AIDE_BOT_URL}"
             printf '%s\n' "AIDE_BOT_TOKEN=${AIDE_BOT_TOKEN}"
             printf '%s\n' "AIDE_BOT_EMAIL=${AIDE_BOT_EMAIL}"

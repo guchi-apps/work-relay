@@ -389,6 +389,19 @@ model PushSubscription {
   @@map("push_subscriptions")
 }
 
+// iOSアプリへのプッシュ通知（#538）の宛先。端末ごとに1行。PushSubscriptionと同じくユーザーとは紐付けない。
+model ApnsDevice {
+  id          String   @id @default(cuid())
+  // APNsの端末トークン（16進）
+  token       String   @unique @db.VarChar(200)
+  // "production"（TestFlight）か "sandbox"（Xcodeから入れたビルド）。送信先が分かれる
+  environment String   @db.VarChar(16)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("apns_devices")
+}
+
 // iOSアプリ（#317）のログイン引き継ぎ。ASWebAuthenticationSession と WKWebView はCookieを共有しないため、
 // 認証シートで確立したセッションをWebViewへ渡すための、一度限り・短命の記録。
 // 認証シート側の /auth/callback が作り、WKWebView側の /auth/native/consume が一度だけ消費する。

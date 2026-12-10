@@ -1029,6 +1029,22 @@ Web Pushで「新着記事がN件あります」を送る。0件の日は送ら�
 - iPhoneはホーム画面に追加したアプリ（iOS 16.4以降）でのみ受け取れる
 - 判定ロジックはPrisma非依存の`src/lib/push-rules.ts`に置き`pnpm test`で検証する
 
+### iOSアプリへの通知とアイコンバッジ（#538）
+
+iOSアプリはWKWebViewなのでWeb Pushが動かない。同じ`notifyNewArticlesPush()`からAPNsへも送る
+（`src/lib/apns.ts`。Node標準の`http2`で、依存は足していない）。本文は「新着N件を収集しました。未判定はM件です。」で、
+`aps.badge`に未判定の件数（`countPendingTriage()`＝画面の「未判定」タブと同じ数）を入れる。
+
+- **橋渡しはWKWebViewの`workrelayPush`**（`ios/WorkRelay/PushBridge.swift`と`src/lib/native-push.ts`）。アプリは
+  許可・端末トークン・バッジ・通知のタップだけを持ち、**サーバーへの登録はログインCookieを持つWeb側が行う**
+- 切り替えは設定画面。`PushToggle`がアプリ内（橋渡しがある）なら`NativePushToggle`を出す
+- バッジは通知の受信のほか、アプリで画面を開いた・戻った・離れたときと、仕分けの保存後に
+  `GET /api/notifications/badge`の値へ合わせる。**仕分ける画面を足したら`syncNativeBadge()`を呼ぶ**
+- 端末は`ApnsDevice`（`apns_devices`）。TestFlightは`production`、Xcodeから入れたビルドは`sandbox`で、
+  端末ごとに送信先を分ける。消すのは410／`Unregistered`のときだけ（`BadDeviceToken`は環境の取り違えでも返る）
+- 環境変数は`APNS_KEY_ID`・`APNS_TEAM_ID`・`APNS_KEY_P8`（1Passwordの`apps/AppStoreConnect`を他アプリと共用。
+  鍵はbase64の1行）。揃っていなければ設定画面は「準備待ち」で、収集は通常どおり成功する
+
 ## バンプPRの自動マージ（#238）
 
 バージョンbump PR（`release/vX.Y.Z` → `develop`）は、`release-develop-to-main.yml`が呼ぶ共有workflowが
