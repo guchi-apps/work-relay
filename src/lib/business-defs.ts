@@ -32,7 +32,7 @@ export type BusinessDef = {
 
 /**
  * エクステリア事業の除外語の初期値（#452）。「ポスト」は郵便ポスト以外の意味が多いため、
- * 意味の種類ごとに並べている。マイグレーション`industry_business_exclude_keywords`の初期値と同じ内容。
+ * 意味の種類ごとに並べている。マイグレーション`industry_business_exclude_keywords`・`industry_business_focus_532`の投入値と同じ内容。
  */
 export const EXTERIOR_EXCLUDE_KEYWORDS = [
   // 野球・スポーツ
@@ -45,22 +45,26 @@ export const EXTERIOR_EXCLUDE_KEYWORDS = [
   "Xのポスト", "ポストした",
   // 時代区分
   "ポストコロナ",
+  // 同名のIT企業（サインポスト株式会社・株価）
+  "サインポスト株",
 ];
 
-const POLICY_TAIL = "について、商品企画、市場、導入、制度、安全性に役立つ一次情報を優先する。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。";
-
-/** マイグレーション`industry_business`の初期値と同じ内容。変えるときは両方を揃える。 */
+/** マイグレーションが投入する値と同じ内容（最新は`industry_business_focus_532`）。変えるときは両方を揃える。 */
 export const DEFAULT_BUSINESSES: BusinessDef[] = [
   {
     key: "EXTERIOR",
     label: "エクステリア事業",
     shortLabel: "エクステリア",
-    hint: "戸建て · 宅配ボックス · ポスト · 機能門柱 · 外構",
-    scope: "宅配ボックス、郵便ポスト、機能門柱、置き配、防犯（なりすまし受け取り・盗難）、施工性、配送ロボット／ドローン配送",
-    defaultPolicy: `宅配ボックス・ポスト・機能門柱${POLICY_TAIL}`,
+    hint: "戸建て · 宅配ボックス · サインポスト · 宅配ポスト · 機能門柱",
+    scope: "宅配ボックス、サインポスト、宅配ポスト（郵便ポストを含む）、機能門柱の商品を中心に、置き配・ドローン配送・配送ロボットの事例、防犯（なりすまし受け取り・盗難）、施工性",
+    defaultPolicy: "宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報を中心に、置き配・ドローン配送などの事例も含めて、一次情報を優先する。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。",
     color: "teal",
     sortOrder: 1,
-    feeds: [{ name: "宅配・住宅設備の公開情報", query: "(宅配ボックス OR 郵便ポスト OR 宅配ポスト OR 集合ポスト OR 玄関ポスト OR 機能門柱 OR 置き配) (新商品 OR 発表 OR 導入 OR 補助金)", lang: "ja" }],
+    feeds: [
+      { name: "宅配・住宅設備の公開情報", query: "(宅配ボックス OR 宅配ポスト OR 郵便ポスト OR 集合ポスト OR 玄関ポスト OR 機能門柱) (新商品 OR 発売 OR 発表 OR 導入 OR 補助金)", lang: "ja" },
+      { name: "サインポストの商品情報", query: "サインポスト (表札 OR 門柱 OR 宅配 OR 外構 OR エクステリア)", lang: "ja" },
+      { name: "置き配・ドローン配送の事例", query: "(置き配 OR ドローン配送 OR 配送ロボット) (実証 OR 事例 OR 導入)", lang: "ja" },
+    ],
     excludeKeywords: EXTERIOR_EXCLUDE_KEYWORDS,
   },
   {
@@ -68,8 +72,8 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
     label: "ロッカー事業",
     shortLabel: "ロッカー",
     hint: "マルチロッカー · セルフ発送 · 競合・類似サービス",
-    scope: "マルチロッカー、セルフ発送機、PUDO・SMARI・Amazon Hub等の受取／発送／返品、ロッカーの運用・設置・事業性",
-    defaultPolicy: `マルチロッカー${POLICY_TAIL}`,
+    scope: "マルチロッカー、セルフ発送機、PUDO・SMARI・Amazon Hub等の受取／発送／返品、ロッカーの運用・設置・事業性。海外の事例は新しい要素（機能・形態・使い方・事業モデル）があるものだけ",
+    defaultPolicy: "マルチロッカーについて、商品企画、市場、導入、制度、安全性に役立つ一次情報を優先する。海外の事例は新しい要素があるものだけを採用し、単なる増設・提携拡大は採用しない。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。",
     color: "orange",
     sortOrder: 2,
     feeds: [
@@ -82,16 +86,16 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
     key: "AI",
     label: "AI関連",
     shortLabel: "AI",
-    hint: "Gemini · Copilot · 生成AI · 業務活用",
-    scope: "Gemini、Microsoft Copilot（Microsoft 365 Copilot・GitHub Copilot等）の主要な新機能・大型アップデートと、業務での具体的な活用事例",
-    defaultPolicy: "Gemini・Copilotについて、主要な新機能・大型アップデートと、業務での具体的な活用事例に絞って一次情報を優先する。企業の参入・提携・人事・資金調達、細かい料金改定、小規模な更新、話題の背景に出るだけの記事は採用しない。該当が無ければ採用しなくてよい。",
+    hint: "Copilot · 生成AI · 業務活用",
+    scope: "Microsoft Copilot（Microsoft 365 Copilot・GitHub Copilot等）の主要な新機能・大型アップデートと、業務での具体的な活用事例。Geminiは対象外",
+    defaultPolicy: "Copilotについて、主要な新機能・大型アップデートと、業務での具体的な活用事例に絞って一次情報を優先する。Geminiの記事、企業の参入・提携・人事・資金調達、細かい料金改定、小規模な更新、話題の背景に出るだけの記事は採用しない。該当が無ければ採用しなくてよい。",
     color: "violet",
     sortOrder: 3,
     feeds: [
-      { name: "Gemini・Copilotの公開情報", query: "(Gemini OR Copilot OR \"Microsoft 365 Copilot\" OR \"GitHub Copilot\") (新機能 OR アップデート OR 活用事例)", lang: "ja" },
-      { name: "Gemini・Copilotの海外情報", query: "(Gemini OR \"Microsoft Copilot\" OR \"GitHub Copilot\") (new feature OR launches OR rollout OR use case)", lang: "en" },
+      { name: "Copilotの公開情報", query: "(Copilot OR \"Microsoft 365 Copilot\" OR \"GitHub Copilot\") (新機能 OR アップデート OR 活用事例)", lang: "ja" },
+      { name: "Copilotの海外情報", query: "(\"Microsoft Copilot\" OR \"Microsoft 365 Copilot\" OR \"GitHub Copilot\") (new feature OR launches OR rollout OR use case)", lang: "en" },
     ],
-    excludeKeywords: [],
+    excludeKeywords: ["Gemini", "ジェミニ"],
   },
 ];
 
