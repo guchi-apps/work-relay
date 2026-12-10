@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.8.1",
+    date: "2026-12-11",
+    changes: [
+      "iOSアプリで通知の登録に失敗したとき、「通知を受け取っています」と誤って表示されていた問題を直しました。登録できていない場合は、その状態が正しく表示されます。",
+    ],
+  },
+  {
     version: "2.8.0",
     date: "2026-12-10",
     changes: [
