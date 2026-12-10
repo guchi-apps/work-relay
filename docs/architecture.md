@@ -1038,6 +1038,8 @@ iOSアプリはWKWebViewなのでWeb Pushが動かない。同じ`notifyNewArtic
 - **橋渡しはWKWebViewの`workrelayPush`**（`ios/WorkRelay/PushBridge.swift`と`src/lib/native-push.ts`）。アプリは
   許可・端末トークン・バッジ・通知のタップだけを持ち、**サーバーへの登録はログインCookieを持つWeb側が行う**
 - 切り替えは設定画面。`PushToggle`がアプリ内（橋渡しがある）なら`NativePushToggle`を出す
+- アプリ側がオンで端末トークンを取れないときは、トークン無しの`on`を返し、画面は「登録できていない」と出す。
+  オフはサーバーの登録解除に失敗しても、アプリ側の受信を止めて完了させる（#548）
 - バッジは通知の受信のほか、アプリで画面を開いた・戻った・離れたときと、仕分けの保存後に
   `GET /api/notifications/badge`の値へ合わせる。**仕分ける画面を足したら`syncNativeBadge()`を呼ぶ**
 - 端末は`ApnsDevice`（`apns_devices`）。TestFlightは`production`、Xcodeから入れたビルドは`sandbox`で、
