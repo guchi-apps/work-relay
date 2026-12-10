@@ -250,8 +250,11 @@ Secretsや環境変数／課金・決済／大規模な依存関係の更新／`
 タグを上げるPull Requestはissue-deckの画面（設定＞フリート運用）から配られる。
 
 - `issue-labels.yml` … 進捗の状態遷移をイベント駆動で報告する
-- `claude-issue-dispatch.yml` … Issue起点の無人実行。**このファイルがデフォルトブランチに
-  あることがissue-deckの盤面へ載る条件**なので消さない
+- `claude-issue-dispatch.yml` … Issue起点の無人実行。**このファイルだけ`@workflows/v52`のままで
+  正しく、タグを上げない**（#536）。呼び先の`reusable-issue-dispatch.yml`はissue-deckで廃止され
+  （guchi-apps/issue-deck#4680）、新しいタグに存在しないため、上げるとワークフローの読み込みが失敗する。
+  タグ配布の対象からも外れている。**消すのもまだ行わない**——issue-deckのシークレット同期の一覧が
+  このファイルの有無（`hasClaudeWorkflow`）で対象を絞っている
 - `release-develop-to-main.yml` … バージョンbump PRと develop→main のPR作成。
   **バンプPRの自動マージは`develop`のブランチ保護（必須チェック`lint-and-build`）が前提**（#238）。
   保護が無いと共有workflowの`gh pr merge --auto`が`Pull request is in clean status`で失敗し、
