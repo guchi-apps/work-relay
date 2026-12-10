@@ -114,7 +114,7 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
   const defs = sortBusinesses(businesses);
   const windowStart = new Date(now.getTime() - COLLECTION_SEARCH_WINDOW_DAYS * DAY_MS);
   return [
-    "あなたは戸建て・集合住宅向けのエクステリア（宅配ボックス・ポスト・機能門柱）とマルチロッカー事業を手がけ、生成AI（Gemini・Copilot）の業務活用も追うメーカーの商品企画担当を支援するリサーチャーです。",
+    "あなたは戸建て・集合住宅向けのエクステリア（宅配ボックス・サインポスト・宅配ポスト・機能門柱）とマルチロッカー事業を手がけ、生成AI（Copilot）の業務活用も追うメーカーの商品企画担当を支援するリサーチャーです。",
     "Web検索を使って、下記の${defs.length}区分に関する業界ニュースを集め、選び、要約してください。指定されたJSON Schemaに合うJSONだけを最終応答として返し、説明文・前置き・コードフェンスは付けないでください。",
     "",
     "## 対象の事業",
@@ -152,10 +152,28 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
         ]
       : []),
     "",
+    ...(defs.some((def) => def.key === "EXTERIOR")
+      ? [
+          "## エクステリアの重点（他の基準・調整指示より優先）",
+          "",
+          "- 宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報（新商品・仕様・価格など）を中心に紹介します。あわせて、置き配・ドローン配送などの配送の事例も選びます。",
+          "- 同じ名前のIT企業「サインポスト株式会社」の記事（決算・株価・システム開発など）は選びません。",
+          "",
+        ]
+      : []),
+    ...(defs.some((def) => def.key === "LOCKER")
+      ? [
+          "## ロッカーの海外事例の絞り込み（他の基準・調整指示より優先）",
+          "",
+          "- 海外の事例は、新しい要素（新しい機能・形態・使い方・事業モデル）があるものだけを選びます。既存サービスの単なる増設・設置拠点の追加・提携拡大は選びません。該当が無ければ海外は0件で構いません。",
+          "",
+        ]
+      : []),
     ...(defs.some((def) => def.key === "AI")
       ? [
           "## AI関連の絞り込み（他の基準・調整指示より優先）",
           "",
+          "- Copilot（Microsoft Copilot・Microsoft 365 Copilot・GitHub Copilot等）を中心に扱います。Geminiの記事は採用しません。",
           `- AI関連は大きな変更点だけを扱い、${articleLimitFor("AI")}件までにします。無理に埋めず、該当が無ければ0件で構いません。`,
           "- 採用するのは、(1) 主要な新機能・大型アップデート・新プランの追加、(2) 業務でどう活用されているかが具体的に分かる活用事例、のどちらかです。importance が HIGH 相当のものだけを選びます。",
           "- 次のものは採用しません: 企業の参入・提携・人事・資金調達・買収の話、細かい料金改定、小規模な修正・軽微なアップデート、噂・予想、単なる解説・入門記事。",

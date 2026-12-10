@@ -69,7 +69,7 @@ car-care・db-consoleと同じ。`?next=`のようなクエリ由来の戻り先
 ## データベース
 
 `Clip` は汎用クリップの配線確認用として残し、業界情報は `IndustryInformation` に分離する。
-業界情報には 事業区分（`business`。`EXTERIOR`＝エクステリア〔宅配・ポスト〕／`LOCKER`＝ロッカー／`AI`＝AI関連〔Gemini・Copilot〕）を必須で持たせ、情報区分、重要度、
+業界情報には 事業区分（`business`。`EXTERIOR`＝エクステリア〔宅配ボックス・サインポスト・宅配ポスト・機能門柱〕／`LOCKER`＝ロッカー／`AI`＝AI関連〔Copilot〕）を必須で持たせ、情報区分、重要度、
 公開日／発生日、収集日時、本文、要約、取得数値、企画への示唆、対象企業・商品、キーワード／タグ、
 対象期間の区分を保存する。数値とキーワード／タグは、後続の収集処理で項目が増えても移行なしで
 保持できるよう JSON とする。
@@ -1103,7 +1103,11 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 
 - 読み出しは`src/lib/businesses.ts`の`getBusinesses()`。型と純粋な関数（検証・ラベル・並び順）は
   Prismaに触れない`src/lib/business-defs.ts`に分け、`node --test`・ブラウザ側のメール組み立てからも使う。
-  初期値`DEFAULT_BUSINESSES`はマイグレーション`20261101120000_industry_business_master`の投入値と揃える
+  初期値`DEFAULT_BUSINESSES`はマイグレーションの投入値と揃える（作成は`20261101120000_industry_business_master`、
+  最新の収集条件は`20261210120000_industry_business_focus_532`）
+- **収集条件を変えるときは`defaultPolicy`だけでは本番に効かない**（#532）。判定基準は区分ごとに`collection_search_policy`へ
+  保存済みで、収集のたびにAIが書き換える。必ず効かせたい条件は収集（`collection-search-prompt.ts`）と解析
+  （`analysis-prompt.ts`）の固定ルールに書く。RSSの記事は検索語で登録されたあとAI解析で対象外になり、週報候補から外れる
 - 区分を足すには`industry_business`へ行を足す（検索クエリ・対象範囲・判定基準もその行に入る）。
   色は`teal`/`orange`/`violet`のいずれか（CSSは`globals.css`）
 - 旧`DELIVERY`はマイグレーションで`EXTERIOR`へ移した。AIDE（`/api/internal/weekly-report`）と
