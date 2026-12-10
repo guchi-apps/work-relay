@@ -127,6 +127,20 @@ export function checkConsistency() {
     }
   }
 
+  // プッシュ通知（#538）。entitlementが無いと端末トークンが取れず、通知が黙って届かない。
+  // 配布の書き出しでは値が production に置き換わるので、ファイルは development のまま
+  if (!/<key>aps-environment<\/key>\s*<string>development<\/string>/.test(read("ios/WorkRelay.entitlements"))) {
+    problems.push("WorkRelay.entitlements に aps-environment がありません");
+  }
+  const topic = read("src/lib/apns-rules.ts").match(/APNS_TOPIC = "([^"]+)"/)?.[1];
+  if (!topic || !pbxproj.includes(`PRODUCT_BUNDLE_IDENTIFIER = ${topic};`)) {
+    problems.push(`APNs の宛先（${topic}）がアプリの Bundle ID と一致しません`);
+  }
+  const pushName = read("ios/WorkRelay/PushBridge.swift").match(/messageName = "([^"]+)"/)?.[1];
+  if (!pushName || !read("src/lib/native-push.ts").includes(`messageHandlers?.${pushName}`)) {
+    problems.push(`通知の橋渡しの名前が Swift と TS で一致しません: Swift=${pushName}`);
+  }
+
   // 開発用のURLをコミットしていない
   if (!/baseURL = URL\(string: "https:\/\/research-desk\.gucchii\.com\/"\)!/.test(appConfig)) {
     problems.push("AppConfig.baseURL が本番URLではありません（開発用のまま？）");

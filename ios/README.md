@@ -1,7 +1,7 @@
 # ワークリレー iOSアプリ
 
 本番のワークリレー（`https://research-desk.gucchii.com/`）をiPhoneのアプリとして開く、SwiftUI + WKWebView の薄い殻です（#317）。
-**画面と機能はすべてWeb版が正本**で、ここには「Web版を開く・Googleログインを認証シートで往復させる・通信できないときに再試行させる」ことしか書いていません。
+**画面と機能はすべてWeb版が正本**で、ここには「Web版を開く・Googleログインを認証シートで往復させる・通信できないときに再試行させる・共有と通知を受ける」ことしか書いていません。
 Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残ります。実装の方式は[docs/architecture.md](../docs/architecture.md)の「iOSアプリ」を参照。
 
 | 項目 | 値 |
@@ -13,7 +13,8 @@ Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残�
 | 認証シートの戻り先 | `workrelay://auth-callback`（Supabase・Googleの許可リダイレクトには**登録しない**。サーバーだけが返す） |
 | 共有拡張 | `WorkRelayShare`（Bundle ID `com.gucchii.workrelay.ShareExtension`）。共有シートの「workRelay」から写真・URL・文章を渡す（#318） |
 | App Group | `group.com.gucchii.workrelay`（アプリと共有拡張が取り込み待ちの内容を受け渡す。トークン・Cookieは置かない） |
-| Associated Domains / Push | 使わない（WebのWeb Pushはネイティブ内でそのまま動くとは見なさない） |
+| Associated Domains | 使わない |
+| プッシュ通知 | APNs（`aps-environment`）。収集の通知と未判定件数のアイコンバッジ（#538。[docs/architecture.md](../docs/architecture.md)） |
 
 ## 更新が要る場所
 
@@ -41,7 +42,13 @@ App Store Connect API キーは**新しく作らず**、他のiOSアプリと共
 
 ## ビルド方法（Mac + Xcode）
 
-**subpcにはXcodeが無い**ため、ビルド・実機確認はMacで行います（subpcからのビルド検証は`/home/guchi/apps/issue-deck/scripts/ios-precheck.sh`）。
+**subpcにはXcodeが無い**ため、ビルド・実機確認はMacで行います。このリポジトリはissue-deckの`ios-precheck.sh`の
+対象に登録されていない（`configured: false`。#538で確認）ので、subpcからコンパイルを確かめるときは、コミット済みの
+`ios/`をMac miniの一時ディレクトリへ送って署名なしでビルドします。
+
+```bash
+git archive HEAD ios | ssh guchimac-mini 'd=$(mktemp -d) && tar x -C "$d" && xcodebuild -project "$d/ios/WorkRelay.xcodeproj" -scheme WorkRelay -destination "generic/platform=iOS Simulator" -derivedDataPath "$d/dd" CODE_SIGNING_ALLOWED=NO build -quiet; s=$?; rm -rf "$d"; exit $s'
+```
 
 1. `open ios/WorkRelay.xcodeproj`（Xcode 27系）
 2. スキーム`WorkRelay`・実行先を自分のiPhoneにし、Signing & CapabilitiesのTeamを確かめて ⌘R
@@ -94,6 +101,22 @@ App Store Connect API キーは**新しく作らず**、他のiOSアプリと共
 
 トークンはURL・ログ・Swiftのコードに出ません。`workrelay://`を他アプリが横取りしても、`verifier`が無ければコードを消費できません。
 ログイン状態はWKWebViewの既定データストアに残り、再起動しても維持されます。
+
+## プッシュ通知とアイコンバッジ（#538）
+
+アプリの 設定 →「新着記事の通知」でオンにします。コードは`ios/WorkRelay/PushBridge.swift`です。
+
+- App ID `com.gucchii.workrelay`の**Push Notifications**機能が要ります。署名で失敗する場合は、Developerサイトの
+  Identifiersで有効にして（本人のログインが要る）、失敗したrunを再実行します
+- `aps-environment`はファイルでは`development`のままにします（配布の書き出しで`production`になります）
+
+### 実機確認（TestFlightのビルドで）
+
+- [ ] 設定で通知をオンにするとiOSの確認が出て、許可すると「このiPhoneで通知を受け取っています」になる
+- [ ] 「テスト通知」が届き、タップすると業界ニュースの「未判定」が開く（アプリを終了した状態でも開く）
+- [ ] アイコンの数字が「未判定」タブの件数と一致し、仕分けてホーム画面へ戻ると減っている
+- [ ] オフにするとバッジが消え、テスト通知・収集の通知が届かない
+- [ ] 毎朝の収集で新しい記事が入った日に通知が届く
 
 ## 共有拡張（Share Extension、#318）
 

@@ -170,6 +170,11 @@ export async function countTriage(): Promise<TriageCounts> {
   return { pending, adopted, rejected, all: pending + adopted + rejected };
 }
 
+/** 未判定の件数（画面の「未判定」タブと同じ数）。iOSアプリのアイコンバッジに使う（#538）。 */
+export async function countPendingTriage(): Promise<number> {
+  return prisma.industryInformation.count({ where: triageCondition("pending") });
+}
+
 /** JSON列（`keywords`・`tags`）を表示用の文字列配列にする。 */
 export function toStringArray(value: Prisma.JsonValue | null): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];

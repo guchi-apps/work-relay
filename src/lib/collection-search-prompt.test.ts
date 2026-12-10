@@ -45,6 +45,12 @@ describe("buildCollectionSearchPrompt", () => {
     assert.ok(buildCollectionSearchPrompt(NOW).includes("必ず日本語で書きます"));
   });
 
+  it("区分の数を展開して書く（#536）", () => {
+    const prompt = buildCollectionSearchPrompt(NOW);
+    assert.ok(prompt.includes(`下記の${DEFAULT_BUSINESSES.length}区分に関する`));
+    assert.ok(!prompt.includes("${"), "展開されないプレースホルダが残っていない");
+  });
+
   it("今日の日付・対象期間・件数の上限・事業の観点を含める", () => {
     const prompt = buildCollectionSearchPrompt(NOW);
     assert.ok(prompt.includes("2026-09-21"), "今日");

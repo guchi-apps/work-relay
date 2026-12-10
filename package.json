@@ -1,6 +1,6 @@
 {
   "name": "research-desk",
-  "version": "2.7.5",
+  "version": "2.8.0",
   "private": true,
   "packageManager": "pnpm@10.34.5",
   "scripts": {

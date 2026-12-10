@@ -26,6 +26,10 @@ final class WebViewModel: NSObject, ObservableObject {
         // Cookie・localStorage（Supabaseのセッション）を端末に残し、再起動後もログインを保つ
         configuration.websiteDataStore = .default()
         configuration.applicationNameForUserAgent = AppConfig.userAgentApplicationName
+        // 設定画面の通知の切り替えとアイコンバッジ（#538）
+        configuration.userContentController.addScriptMessageHandler(
+            PushBridge.shared, contentWorld: .page, name: PushBridge.messageName
+        )
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         shareImporter = ShareImporter(webView: webView)
@@ -55,6 +59,8 @@ final class WebViewModel: NSObject, ObservableObject {
         }
         pathMonitor.start(queue: .main)
         load(AppConfig.baseURL)
+        // 通知のタップで起動した場合は、ここで通知の画面へ移る（#538）
+        PushBridge.shared.openPath = { [weak self] path in self?.loadAppPath(path) }
     }
 
     func retry() {

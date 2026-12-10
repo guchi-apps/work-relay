@@ -2,6 +2,9 @@ import SwiftUI
 
 @main
 struct WorkRelayApp: App {
+    /// プッシュ通知の端末トークンと通知のタップを受ける（#538）
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup {
             ContentView()
