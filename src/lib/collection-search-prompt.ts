@@ -115,7 +115,7 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
   const windowStart = new Date(now.getTime() - COLLECTION_SEARCH_WINDOW_DAYS * DAY_MS);
   return [
     "あなたは戸建て・集合住宅向けのエクステリア（宅配ボックス・サインポスト・宅配ポスト・機能門柱）とマルチロッカー事業を手がけ、生成AI（Copilot）の業務活用も追うメーカーの商品企画担当を支援するリサーチャーです。",
-    "Web検索を使って、下記の${defs.length}区分に関する業界ニュースを集め、選び、要約してください。指定されたJSON Schemaに合うJSONだけを最終応答として返し、説明文・前置き・コードフェンスは付けないでください。",
+    `Web検索を使って、下記の${defs.length}区分に関する業界ニュースを集め、選び、要約してください。指定されたJSON Schemaに合うJSONだけを最終応答として返し、説明文・前置き・コードフェンスは付けないでください。`,
     "",
     "## 対象の事業",
     "",
