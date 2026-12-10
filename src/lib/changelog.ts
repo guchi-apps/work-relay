@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.7.5",
+    date: "2026-12-10",
+    changes: [
+      "業界ニュースの自動収集の条件を事業区分ごとの重点に合わせて見直しました。エクステリアは宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報と置き配・ドローン配送の事例を中心に集め、同名のIT企業の記事を除外します。ロッカーは海外の事例のうち新しい要素があるものだけを採用します。AI関連はCopilotに絞り、Geminiの記事は対象外になりました。",
+    ],
+  },
+  {
     version: "2.7.0",
     date: "2026-12-05",
     changes: [
