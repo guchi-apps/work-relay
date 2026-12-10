@@ -40,6 +40,20 @@ export async function registerNativeDevice(status: NativePushStatus): Promise<vo
   if (!response.ok) throw new Error(String(response.status));
 }
 
+/** 画面に出す状態。`unregistered`は、アプリ側はオンだがサーバーへ登録できていない */
+export type NativePushPhase = NativePushStatus["state"] | "unregistered";
+
+/** アプリ側がオンでも、サーバーへ登録できたと確かめるまで「受け取っている」と表示しない */
+export async function confirmNativePush(status: NativePushStatus): Promise<NativePushPhase> {
+  if (status.state !== "on") return status.state;
+  try {
+    await registerNativeDevice(status);
+    return "on";
+  } catch {
+    return "unregistered";
+  }
+}
+
 /** アイコンバッジを未判定の件数に合わせる。失敗しても画面の操作は止めない */
 export async function syncNativeBadge(): Promise<void> {
   const bridge = getBridge();
