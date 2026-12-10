@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { BusinessDef } from "@/lib/business-defs";
 import type { AnalysisImportanceValue, AnalysisRelevanceValue } from "@/lib/analysis-prompt";
+import { syncNativeBadge } from "@/lib/native-push";
 
 type Props = {
   articleId: string;
@@ -42,6 +43,7 @@ export default function AnalysisReviewForm({ articleId, businesses, relevance, i
       return;
     }
     setSaved(true);
+    void syncNativeBadge();
     startTransition(() => router.refresh());
   }
 

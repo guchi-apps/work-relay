@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronUp, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { syncNativeBadge } from "@/lib/native-push";
 import type { TriageDecision, TriageState } from "@/lib/triage";
 
 type Props = {
@@ -41,6 +42,7 @@ export default function TriageActions({ articleId, state, showDetailLink = true 
       if (response.ok) {
         setOpenFor(null);
         setReason("");
+        void syncNativeBadge();
       } else {
         setError("保存できませんでした。しばらくしてからもう一度お試しください。");
       }

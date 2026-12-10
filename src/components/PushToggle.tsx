@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import NativePushToggle from "@/components/NativePushToggle";
+import { hasNativePush } from "@/lib/native-push";
 
 /**
  * 新着記事のPush通知（#231）を、この端末で受け取るかどうかの切り替え。
@@ -42,7 +44,16 @@ async function detectPhase(): Promise<Phase> {
   return subscription ? "on" : "off";
 }
 
+const noSubscribe = () => () => {};
+
+/** iOSアプリで開いたときはアプリ用の切り替え（#538）、ブラウザ・PWAはWeb Pushの切り替えを出す */
 export default function PushToggle() {
+  // サーバー描画ではfalse。アプリ内だけハイドレーション後に差し替わる
+  const native = useSyncExternalStore(noSubscribe, hasNativePush, () => false);
+  return native ? <NativePushToggle /> : <WebPushToggle />;
+}
+
+function WebPushToggle() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);

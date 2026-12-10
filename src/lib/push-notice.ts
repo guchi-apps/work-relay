@@ -1,6 +1,10 @@
 import webpush from "web-push";
 import { prisma } from "@/lib/db";
+import { isApnsConfigured, sendApnsToAll } from "@/lib/apns";
+import { buildNewArticlesMessage } from "@/lib/apns-rules";
+import { countPendingTriage } from "@/lib/industry-information";
 import {
+  NEW_ARTICLES_URL,
   buildNewArticlesPayload,
   isSubscriptionGone,
   shouldNotifyNewArticles,
@@ -89,12 +93,22 @@ export async function sendPushToAll(payload: PushPayload): Promise<PushSendResul
   return result;
 }
 
-/** 日次収集の後に呼ぶ。新規記事が無い日は何もしない。例外は握って収集の成否に影響させない */
+/**
+ * 収集の後に呼ぶ。Web Push（ブラウザ・PWA）とAPNs（iOSアプリ、#538）の両方へ送る。
+ * 新規記事が無いときは何もしない。例外は握って収集の成否に影響させず、片方の失敗でもう片方を止めない
+ */
 export async function notifyNewArticlesPush(insertedCount: number): Promise<void> {
   if (!shouldNotifyNewArticles(insertedCount)) return;
-  try {
-    await sendPushToAll(buildNewArticlesPayload(insertedCount));
-  } catch (error) {
-    console.error("Push通知の送信に失敗しました", error);
+  const results = await Promise.allSettled([
+    sendPushToAll(buildNewArticlesPayload(insertedCount)),
+    notifyNewArticlesApns(insertedCount),
+  ]);
+  for (const result of results) {
+    if (result.status === "rejected") console.error("Push通知の送信に失敗しました", result.reason);
   }
+}
+
+async function notifyNewArticlesApns(insertedCount: number): Promise<void> {
+  if (!isApnsConfigured()) return;
+  await sendApnsToAll(buildNewArticlesMessage(insertedCount, await countPendingTriage(), NEW_ARTICLES_URL));
 }
