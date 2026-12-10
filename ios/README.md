@@ -42,7 +42,13 @@ App Store Connect API キーは**新しく作らず**、他のiOSアプリと共
 
 ## ビルド方法（Mac + Xcode）
 
-**subpcにはXcodeが無い**ため、ビルド・実機確認はMacで行います（subpcからのビルド検証は`/home/guchi/apps/issue-deck/scripts/ios-precheck.sh`）。
+**subpcにはXcodeが無い**ため、ビルド・実機確認はMacで行います。このリポジトリはissue-deckの`ios-precheck.sh`の
+対象に登録されていない（`configured: false`。#538で確認）ので、subpcからコンパイルを確かめるときは、コミット済みの
+`ios/`をMac miniの一時ディレクトリへ送って署名なしでビルドします。
+
+```bash
+git archive HEAD ios | ssh guchimac-mini 'd=$(mktemp -d) && tar x -C "$d" && xcodebuild -project "$d/ios/WorkRelay.xcodeproj" -scheme WorkRelay -destination "generic/platform=iOS Simulator" -derivedDataPath "$d/dd" CODE_SIGNING_ALLOWED=NO build -quiet; s=$?; rm -rf "$d"; exit $s'
+```
 
 1. `open ios/WorkRelay.xcodeproj`（Xcode 27系）
 2. スキーム`WorkRelay`・実行先を自分のiPhoneにし、Signing & CapabilitiesのTeamを確かめて ⌘R
