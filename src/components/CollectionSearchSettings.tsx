@@ -10,6 +10,10 @@ export type BusinessPolicyProps = {
   label: string;
   policy: string;
   updatedAt: string;
+  /** 区分の対象範囲（`industry_business.scope`）。画面からは変えられないが収集・解析に効くので見せる。 */
+  scope: string;
+  /** #551より前の除外キーワード。検索語の初回の作り直しが反映されるまで機械的な除外に効く。 */
+  excludeKeywords: string[];
   /** 作成中・確認待ちの調整案（#508）と、日次収集の修正案（#551）。無ければnull。 */
   proposal: PolicyProposalView | null;
 };
@@ -51,7 +55,7 @@ function ProposalDiff({ proposal, busy, onApply, onDiscard }: { proposal: Policy
   );
 }
 
-function BusinessPolicyCard({ business, label, policy: initialPolicy, updatedAt: initialUpdatedAt, proposal: initialProposal }: BusinessPolicyProps) {
+function BusinessPolicyCard({ business, label, scope, excludeKeywords, policy: initialPolicy, updatedAt: initialUpdatedAt, proposal: initialProposal }: BusinessPolicyProps) {
   const [policy, setPolicy] = useState(initialPolicy);
   const [updatedAt, setUpdatedAt] = useState(initialUpdatedAt);
   const [proposal, setProposal] = useState(initialProposal);
@@ -79,7 +83,9 @@ function BusinessPolicyCard({ business, label, policy: initialPolicy, updatedAt:
           setNotice(null);
         } else {
           setProposal(null);
-          setNotice(latest.status === "FAILED" ? { text: `調整案を作れませんでした（${latest.failureMessage ?? "原因不明"}）。もう一度依頼してください。`, error: true } : null);
+          if (latest.status === "FAILED") setNotice({ text: `調整案を作れませんでした（${latest.failureMessage ?? "原因不明"}）。もう一度依頼してください。`, error: true });
+          else if (latest.status === "DISCARDED") setNotice({ text: "調整案を作っている間に判定基準が変わったため、案は取り下げました。もう一度依頼してください。" });
+          else setNotice(null);
         }
       } catch {
         // 一時的な通信断は次の周期で読み直す。
@@ -147,7 +153,13 @@ function BusinessPolicyCard({ business, label, policy: initialPolicy, updatedAt:
       setPolicy(saved.policy);
       setUpdatedAt(saved.updatedAt);
       setDraft(null);
-      setEditNotice({ text: "判定基準を保存しました。次の収集から新しい判定基準で集めます。" });
+      // 確認待ちだった案は保存前の判定基準が前提なので、サーバー側で破棄されている。
+      const dropped = proposal?.status === "READY";
+      if (dropped) {
+        setProposal(null);
+        setNotice(null);
+      }
+      setEditNotice({ text: `判定基準を保存しました。次の収集から新しい判定基準で集めます。${dropped ? "確認待ちだったAIの案は取り下げました。" : ""}` });
     } catch {
       setEditNotice({ text: "判定基準を保存できませんでした。しばらくしてからもう一度お試しください。", error: true });
     } finally {
@@ -158,7 +170,9 @@ function BusinessPolicyCard({ business, label, policy: initialPolicy, updatedAt:
   return (
     <div className="settings-card policy-card">
       <h2>{label}の判定基準</h2>
-      <p className="desc">ニュースの検索も、集めた記事を採用するかどうかも、この判定基準だけで決まります。手入力で直すか、AIに調整を依頼して差分を確かめてから登録します。</p>
+      <p className="desc">ニュースの検索も、集めた記事を採用するかどうかも、下の対象範囲の中でこの判定基準に従って決まります。手入力で直すか、AIに調整を依頼して差分を確かめてから登録します。</p>
+      <p className="policy-help">対象範囲（固定）: {scope}</p>
+      {excludeKeywords.length > 0 && <p className="policy-help">切り替え中: 検索語の作り直しが終わるまでは、次の語を含む記事も自動で除外します。{excludeKeywords.join("、")}</p>}
       {draft === null ? (
         <div className="policy-current">
           <div className="policy-current-head">

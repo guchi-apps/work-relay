@@ -133,11 +133,18 @@ async function refreshQueriesAfterSave(business: string): Promise<void> {
 
 export type SaveManualPolicyResult = { ok: true; current: CurrentPolicy } | { ok: false; reason: "invalid_policy" };
 
-/** 判定基準を手入力の内容で保存する（#551）。保存したら検索語の作り直しを積む。 */
-export async function saveManualPolicy(business: string, policy: string): Promise<SaveManualPolicyResult> {
+/**
+ * 判定基準を手入力の内容で保存する（#551）。保存したら検索語の作り直しを積む。
+ * 保存前の判定基準をもとにした確認待ちの案は、もう登録できない（`stale`になる）ので破棄扱いにする。
+ * 残すと登録ボタンが出たままになり、新しい日次収集の修正案も積まれない（#558）。
+ */
+export async function saveManualPolicy(business: string, policy: string, now = new Date()): Promise<SaveManualPolicyResult> {
   const text = policy.trim().slice(0, POLICY_TEXT_LIMIT);
   if (!text) return { ok: false, reason: "invalid_policy" };
-  await prisma.collectionSearchPolicy.upsert({ where: { business }, create: { business, policy: text }, update: { policy: text, pendingInstruction: null } });
+  await prisma.$transaction([
+    prisma.collectionSearchPolicy.upsert({ where: { business }, create: { business, policy: text }, update: { policy: text, pendingInstruction: null } }),
+    prisma.collectionPolicyProposal.updateMany({ where: { business, status: "READY", NOT: { basePolicy: text }, ...VISIBLE_KINDS }, data: { status: "DISCARDED", resolvedAt: now } }),
+  ]);
   await refreshQueriesAfterSave(business);
   return { ok: true, current: await loadCurrentPolicy(business) };
 }
@@ -372,11 +379,16 @@ export async function reportPolicyProposalResult(input: ReportPolicyProposalInpu
   const parsed = parsePolicyProposalPayload(input.result);
   if (!parsed.ok) return failInvalid(`調整案を読み取れませんでした: ${parsed.error}`);
 
+  // 作成中に判定基準が保存されていたら、その案は登録できないので確認待ちにせず破棄扱いにする（#558）。
+  const current = await getCollectionSearchPolicy(job.business);
+  const status = current.policy === job.basePolicy ? "READY" : "DISCARDED";
+
   await prisma.collectionPolicyProposal.update({
     where: { id: job.id },
     data: {
       ...finished,
-      status: "READY",
+      status,
+      resolvedAt: status === "DISCARDED" ? now : null,
       failureKind: null,
       failureMessage: null,
       proposedPolicy: parsed.policy,
@@ -386,5 +398,5 @@ export async function reportPolicyProposalResult(input: ReportPolicyProposalInpu
     },
   });
   await prisma.analysisWorker.updateMany({ where: { host: input.host }, data: { lastSeenAt: now, lastError: null } });
-  return { ok: true, status: "READY" };
+  return { ok: true, status };
 }

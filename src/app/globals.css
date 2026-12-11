@@ -269,6 +269,8 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
 .desk-filter .filters{margin:6px 0 4px}
 .desk-filter .filters label{flex:1 1 140px}
 .desk-filter .filters select,.desk-filter .filters input{width:100%}
+/* `.filters`はスマホ幅で企業欄と実行ボタンを隠すため、折りたたみの中では打ち消して全項目を出す（#558）。 */
+@media(max-width:767px){.desk-filter .filters{flex-wrap:wrap;overflow-x:visible;margin-right:0;padding-right:0}.desk-filter .filters select{max-width:none}.desk-filter .filters .keyword{display:flex}.desk-filter .filters button{display:block;width:100%}}
 .desk-list .codex-strip{font-size:11px;padding:8px 12px;margin-bottom:8px;gap:4px 10px}
 .desk-list .codex-strip .queue{margin-left:0}
 .desk-rows{border-top:1px solid var(--line);margin-top:4px}

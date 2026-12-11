@@ -38,7 +38,8 @@ function press(root: HTMLElement | null, decision: "adopt" | "reject") {
 export default function TriageDesk({ articleId, state, afterDecisionHref, prevHref, nextHref, detailHref, children }: Props) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
-  const [, startTransition] = useTransition();
+  // 保存後、次の記事が描画されるまで`true`。この間は同じ記事をもう一度判定できないようにする。
+  const [moving, startTransition] = useTransition();
   const [swipe, setSwipe] = useState(0);
 
   function onDecided() {
@@ -54,6 +55,8 @@ export default function TriageDesk({ articleId, state, afterDecisionHref, prevHr
       const target = event.target;
       if (target instanceof HTMLElement && target.closest("input, textarea, select, button, [contenteditable='true']")) return;
       const key = event.key.toLowerCase();
+      // 判定キーの長押しは1回だけ扱う（切り替わった次の記事まで続けて判定しないため）。
+      if (event.repeat && (key === "a" || key === "r")) return;
       if (key === "a") press(rootRef.current, "adopt");
       else if (key === "r") press(rootRef.current, "reject");
       else if (key === "j" && nextHref) router.push(nextHref, { scroll: false });
@@ -128,7 +131,7 @@ export default function TriageDesk({ articleId, state, afterDecisionHref, prevHr
         <p className="desk-swipe-hint">← 左へスワイプで不採用　右へスワイプで採用 →</p>
       </div>
       <div className="desk-decide">
-        <TriageActions articleId={articleId} state={state} showDetailLink={false} onDecided={onDecided} />
+        <TriageActions articleId={articleId} state={state} showDetailLink={false} onDecided={onDecided} locked={moving} />
         <span className="desk-keys" aria-hidden="true"><kbd>A</kbd>採用 <kbd>R</kbd>不採用</span>
         <span className="desk-step">
           {prevHref ? <Link href={prevHref} scroll={false}>前の記事 <kbd>K</kbd></Link> : <span className="off">前の記事</span>}
