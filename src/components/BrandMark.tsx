@@ -1,14 +1,18 @@
-// ワークリレーのブランドマーク（#225）。記事・写真・メモを表す2枚のカードを、ティールのリレーラインで
+// ワークリレーのブランドマーク（#225）。記事・写真・メモを表す2枚のカードを、藍色のリレーラインで
 // つなぐ。オレンジの点は拾い上げた重要情報（起点）。図形の原本は`public/brand/*.svg`にあり、
 // ここはそれと同じ座標をインラインで描く（色を背景に合わせて切り替えるため、<img>では置かない）。
 //
 // SVGが描けない環境でも「ワークリレー」と分かるよう、外側に`role="img"`と`aria-label`を付ける。
 
-const NAVY = "#1D3440";
-const TEAL = "#087F78";
+// 色は#552（案B トリアージ・デスク）で藍色系へ改めた。PWA・ホーム画面のアイコン（`public/brand/`）は
+// 旧配色のまま（差し替えは別Issue）。
+const NAVY = "#1D2040";
+const TEAL = "#3B3FA8";
 const ORANGE = "#D97735";
-const PAPER = "#F7FAF8";
-const MINT = "#70D6BF";
+const PAPER = "#F6F6FB";
+const MINT = "#A9ACF2";
+const TINT = "#D9DAF3";
+const TINT_DEEP = "#AFB2EC";
 
 const RELAY_PATH = "M150 321 C198 321 212 291 241 273 C271 254 304 252 345 252";
 const RELAY_ARROW = "M336 220 L386 252 L336 284 Z";
@@ -20,13 +24,13 @@ function TileLight() {
       <rect width="512" height="512" rx="112" fill={NAVY} />
       <rect x="82" y="105" width="210" height="270" rx="34" fill={PAPER} />
       <circle cx="126" cy="153" r="15" fill={ORANGE} />
-      <rect x="153" y="141" width="91" height="24" rx="12" fill="#CFE0DD" />
-      <rect x="116" y="205" width="128" height="18" rx="9" fill="#9DC9C2" />
-      <rect x="116" y="240" width="94" height="18" rx="9" fill="#CFE0DD" />
+      <rect x="153" y="141" width="91" height="24" rx="12" fill={TINT} />
+      <rect x="116" y="205" width="128" height="18" rx="9" fill={TINT_DEEP} />
+      <rect x="116" y="240" width="94" height="18" rx="9" fill={TINT} />
       <rect x="220" y="137" width="210" height="270" rx="34" fill={PAPER} stroke={NAVY} strokeWidth="12" paintOrder="stroke" />
       <rect x="258" y="184" width="128" height="28" rx="14" fill={TEAL} />
-      <rect x="258" y="239" width="128" height="18" rx="9" fill="#9DC9C2" />
-      <rect x="258" y="274" width="94" height="18" rx="9" fill="#CFE0DD" />
+      <rect x="258" y="239" width="128" height="18" rx="9" fill={TINT_DEEP} />
+      <rect x="258" y="274" width="94" height="18" rx="9" fill={TINT} />
       <path d={RELAY_PATH} fill="none" stroke={TEAL} strokeWidth="34" strokeLinecap="round" />
       <path d={RELAY_ARROW} fill={TEAL} />
       <circle cx="150" cy="321" r="13" fill={ORANGE} />

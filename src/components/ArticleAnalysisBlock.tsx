@@ -19,6 +19,8 @@ export default function ArticleAnalysisBlock({
   hideActionsWhenAdopted = false,
   triageOnly = false,
   triageTab,
+  hideTriage = false,
+  showDetailLink = true,
 }: {
   item: IndustryInformationListItem;
   businesses: BusinessDef[];
@@ -28,6 +30,9 @@ export default function ArticleAnalysisBlock({
   triageOnly?: boolean;
   /** 開いている仕分けタブ（詳細の戻り先に引き継ぐ。#476）。 */
   triageTab?: string;
+  /** 業界ニュースの本文欄用。採用／不採用・詳細へのリンクは判定バー側に出す（#552）。 */
+  hideTriage?: boolean;
+  showDetailLink?: boolean;
 }) {
   const job = item.analysisJobs[0] ?? null;
   const analysis = item.analyses[0] ?? null;
@@ -52,7 +57,7 @@ export default function ArticleAnalysisBlock({
         {analysis && <span className="conf">信頼度 {formatConfidence(analysis.confidence)}</span>}
         {analysis && <span className={`by ${reviewed ? "human" : "ai"}`}>{reviewed ? "人が確定" : "AI判定"}</span>}
         <span className={`chip ${TRIAGE_CLASS[triage]}`}>{TRIAGE_LABELS[triage]}</span>
-        <ArticleAnalysisActions articleId={item.id} status={status} triage={triage} hideActions={hideActionsWhenAdopted && triage === "adopted"} triageOnly={triageOnly} triageTab={triageTab} />
+        <ArticleAnalysisActions articleId={item.id} status={status} triage={triage} hideActions={hideActionsWhenAdopted && triage === "adopted"} triageOnly={triageOnly} triageTab={triageTab} hideTriage={hideTriage} showDetailLink={showDetailLink} />
         {!triageOnly && <ArticleMailButton article={toNewsMailArticleDto(item)} businesses={businesses} />}
       </div>
       {analysis && <p className="ai-reason">判定理由: {analysis.relevance === "OUT_OF_SCOPE" ? (analysis.noiseReason ?? analysis.reason) : analysis.reason}</p>}
