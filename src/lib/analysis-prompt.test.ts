@@ -56,6 +56,8 @@ describe("buildAnalysisPrompt", () => {
     assert.match(prompt, /『ポストシーズン』など野球の話題は採用しない。/);
     assert.match(prompt, /「区分ごとの判定基準」で採用しないとされている記事は対象外/);
     assert.ok(!prompt.includes("Geminiが主題の記事は対象外です"));
+    // 共通の指示が、最後の区分の判定基準の続きに読めないこと（#558）。
+    assert.match(prompt, /野球の話題は採用しない。\n\n## 判定の出し方\n/);
   });
 
   it("判定基準を渡さなければ、判定基準の節を出さない", () => {

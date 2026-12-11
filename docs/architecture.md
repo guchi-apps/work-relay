@@ -469,20 +469,8 @@ Teal `#087F78`・Orange `#D97735`・Paper `#F7FAF8`・濃色背景用Mint `#70D6
 - **⚙（設定）と📷（画像を送る）はスマホ専用の固定バーが持つ。** `HeaderUserMenu`は
   PC・iPad向けのアバター＋ログアウトだけになった。バーのリンクは現在の画面と同じ行き先の
   ものを出さない（`/settings`では⚙、`/dashboard/image-mail`では📷を描画しない）
-- **左端からの右スワイプでも開く。** 境界は`src/lib/nav-swipe.ts`の`WIDE_EDGE_ZONE_PX`（48px）。
-  以前は業界ニュースの週送りスワイプ（#53）と奪い合うため`/dashboard`だけ24pxに狭めていたが（#123）、
-  #476で週送りをやめたので全画面で同じ境界を使う。
-  両方が反応すると「メニューが開きながら前週へ飛ぶ」ことになる。なおiOS Safariでは左端
-  スワイプがブラウザの「戻る」と競合し得るため、☰ボタンを確実な導線として必ず併置する
-- **境界内の`touchmove`で「横方向のドラッグ」と確定した時点でだけ`event.preventDefault()`を
-  呼び、iOS Safariのエッジバック（「戻る」）ジェスチャーを抑える**（#123）。`touchstart`の
-  時点で境界内なら即座に`preventDefault()`する実装を最初に試したが、タップ・縦スクロールと
-  区別が付かないため、☰ボタンの左側やドロワー内リンク、本文の縦スクロールまで巻き込んで
-  押せなくなった（計画レビューで指摘）。`DIRECTION_LOCK_PX`（10px）分動くまでは様子を見て、
-  横移動が縦移動を上回った時点で初めて止める。`preventDefault()`を効かせるには`touchmove`の
-  リスナー登録を`{ passive: false }`にする必要がある（`touchstart`自体は`passive: true`の
-  まま）。この回避策はSafariでは概ね有効だがChrome for iOSでは効果が不安定という報告があり、
-  仕様化された挙動ではないため、☰ボタンという確実な代替導線は引き続き必須
+- **ドロワーは☰ボタンで開く。** 左端からの右スワイプで開く操作（#80・#123）は、業界ニュースの本文カードの
+  横スワイプ（右で採用・左で不採用。`TriageDesk`）と取り合うため#552でやめた
 - **画面が変わったときの後始末はクリック側で行う。** `usePathname()`の変化を`useEffect`で見て
   `setOpen(false)`する書き方はeslintの`react-hooks/set-state-in-effect`で落ちるため、
   ドロワー内の`<a>`クリックを拾って閉じている
@@ -719,8 +707,9 @@ VPSへ移り、AIDEと同じく`127.0.0.1`からの呼び出しになったが�
 （`src/lib/internal-auth.ts`）。未設定のあいだポーラーは待機したままで、ジョブは`queued`で残る。
 
 **`GET /api/internal/ai-usage`はops-dashboardの「アプリ別のAI利用」向け**（#243）。記事解析・
-ニュース収集のCodex CLI呼出回数を、直近24時間・7日間×モデル別に返す（`src/lib/ai-usage.ts`）。
-**成功したものだけ数える**（記事解析は`ArticleAnalysis.createdAt`、他2つは`COMPLETED`の`finishedAt`）。
+ニュース収集・判定基準の調整案・検索語の作り直しのCodex CLI呼出回数を、直近24時間・7日間×モデル別に返す（`src/lib/ai-usage.ts`）。
+日次収集の修正案（`AUTO_REVIEW`）はAIを呼ばずに行を作るので数えない（#558）。
+**成功したものだけ数える**（記事解析は`ArticleAnalysis.createdAt`、ニュース収集は`COMPLETED`、調整案・検索語の作り直しは`READY`以降の`finishedAt`）。
 **トークン数も返す**（#415）。ワーカーが`codex exec --json`の`turn.completed`から読み、報告APIの`usage`で送って
 `ArticleAnalysis`・`CollectionSearchJob`の4列へ保存する（入力はキャッシュ読出を引いた値＝Anthropicの`input_tokens`と同じ意味）。
 導入前の行などトークンの無い記録が期間内に1件でもあると、その行は`calls`だけを返す（少なく見せないため。StatusHubは「トークン未集計」と扱う）。
@@ -985,6 +974,8 @@ AI検索収集・RSS収集・記事解析の採否がすべて判定基準に従
 - **日次収集は判定基準を上書きしない。** AIが返す`nextPolicies: [{business, policy, explanation}]`は
   `createAutoReviewProposal()`で確認待ちの修正案（`READY`）として積む。次のどれかに当たれば積まない:
   収集の開始後に判定基準が保存された／いまと同じ文面／作成中・確認待ちの案がある／前回の修正案より後に不採用の記事が増えていない
+- **判定基準を手入力で保存すると、確認待ちの案は破棄扱いになる**（#558）。作成中だった案も、出来上がった時点で
+  判定基準が変わっていれば`DISCARDED`にする（どちらも登録すると`stale`になるため）
 - **検索語の作り直し（`kind: QUERY_REFRESH`）は画面に出さない。** 鍵は`<区分>:queries`で、調整案の作成中と互いに塞がない。
   「最後に反映した作り直しの`basePolicy`がいまの判定基準と同じか」だけで要否を決め（`ensureQueryRefresh()`）、
   判定基準の登録時と日次収集の開始時（`/api/collection/daily`）に確かめる。積めなかった・失敗した・作成中に判定基準が
@@ -1002,7 +993,8 @@ AI検索収集・RSS収集・記事解析の採否がすべて判定基準に従
 
 RSS収集（`runDailyCollection()`）が使う検索クエリは`industry_business.feeds`（`{name, query, lang}`の配列。上限10件・
 `src/lib/business-defs.ts`の`normalizeFeeds()`）にあり、#551からは判定基準からAIが作り直す（画面には出さない）。
-収集ジョブ・記事解析が共通で使う「対象範囲」（`industry_business.scope`）は画面からは変えられない。
+収集ジョブ・記事解析が共通で使う「対象範囲」（`industry_business.scope`）は画面からは変えられない（設定画面に表示だけする）。
+利用者が変えられないので、**対象範囲には採用しない条件を書かず、判定基準に書く**（#558）。
 
 ## 英語記事の日本語要約（#394）
 

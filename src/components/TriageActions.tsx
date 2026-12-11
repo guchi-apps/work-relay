@@ -17,6 +17,8 @@ type Props = {
    * 渡したときは画面の再読み込み（`router.refresh()`）を呼び出し側に任せる。
    */
   onDecided?: (decision: TriageDecision) => void;
+  /** 呼び出し側が次の記事へ移っている間など、操作を受け付けないときに`true`。 */
+  locked?: boolean;
 };
 
 /**
@@ -31,7 +33,7 @@ type Props = {
  * （記事詳細画面の「メモ」欄と共用）に保存され、収集ジョブが次回の検索・判定基準を自動修正する際の
  * 参考にする（`src/lib/collection-search.ts`）。
  */
-export default function TriageActions({ articleId, state, showDetailLink = true, onDecided }: Props) {
+export default function TriageActions({ articleId, state, showDetailLink = true, onDecided, locked = false }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
@@ -68,7 +70,7 @@ export default function TriageActions({ articleId, state, showDetailLink = true,
     setOpenFor((current) => (current === decision ? null : decision));
   }
 
-  const disabled = busy || pending;
+  const disabled = busy || pending || locked;
   const label = openFor === "adopt" ? "採用" : "不採用";
 
   return (
