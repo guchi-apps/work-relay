@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, Menu, NotebookPen, Settings, X } from "lucide-react";
+import { Menu, Settings, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/BrandMark";
+import MobileTabBar from "@/components/MobileTabBar";
 import SidebarNav from "@/components/SidebarNav";
 
-const IMAGE_MAIL_PATH = "/dashboard/image-mail";
-const MEMO_PATH = "/dashboard/memo";
 const SETTINGS_PATH = "/settings";
 
 // アプリ全体の外殻。PC・iPad（768px以上）ではサイドバーを左に出したままにし（#552で白地に変え、
@@ -59,8 +58,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </button>
         <BrandLogo tone="light" className="mobile-brand" />
         <span className="mobile-bar-spacer" />
-        {pathname !== IMAGE_MAIL_PATH && <Link className="icon-btn" href={IMAGE_MAIL_PATH} aria-label="画像を社用メールに送る" onClick={() => setOpen(false)}><Camera className="ic" aria-hidden="true" /></Link>}
-        {pathname !== MEMO_PATH && <Link className="icon-btn" href={MEMO_PATH} aria-label="メモを社用メールに送る" onClick={() => setOpen(false)}><NotebookPen className="ic" aria-hidden="true" /></Link>}
         {pathname !== SETTINGS_PATH && <Link className="icon-btn" href={SETTINGS_PATH} aria-label="設定" onClick={() => setOpen(false)}><Settings className="ic" aria-hidden="true" /></Link>}
       </div>
       <aside className="sidebar" onClick={closeIfLinkClicked}>
@@ -71,6 +68,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
       <button type="button" className="nav-scrim" tabIndex={open ? 0 : -1} aria-label="メニューを閉じる" onClick={() => setOpen(false)} />
       {children}
+      <MobileTabBar />
     </main>
   );
 }

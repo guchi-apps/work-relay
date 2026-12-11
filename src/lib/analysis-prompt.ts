@@ -99,6 +99,9 @@ export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: Analy
           ...defs.filter((def) => policies[def.key]).flatMap((def) => [`### ${def.label}（${def.key}）`, "", policies[def.key], ""]),
         ]
       : [""]),
+    // 見出しが無いと、直前の区分の判定基準の続きに読める。
+    "## 判定の出し方",
+    "",
     "判定は必ず理由（reason）と信頼度（confidence, 0〜1）を伴わせてください。対象外・誤分類だと判断した場合は、そう考えた根拠を noiseReason に書いてください。",
     "",
     "## 書いてほしい内容",

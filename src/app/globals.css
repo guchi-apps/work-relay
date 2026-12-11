@@ -206,21 +206,43 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
 .memo-textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px 14px;font:inherit;line-height:1.7;color:var(--ink);background:var(--surface);resize:vertical;min-height:150px}.memo-textarea:focus{outline:2px solid var(--teal);outline-offset:-2px}.memo-count{margin:0;text-align:right;font-size:12px;color:var(--muted)}
 
 /* ダークモード（#448）。iPhone・PC等の外観設定が「ダーク」のときだけ、色トークンを差し替える。
-   手動切替は持たず、レイアウトは変えない。リンク・数字の文字色は`--accent`（明るいミント）、
+   手動切替は持たず、レイアウトは変えない。リンク・数字の文字色は`--accent`（明るいスカイブルー）、
    ボタンなどの塗りは`--teal`（白文字が読める濃さ）に分けている。サイドバー・仕分けバーなど
-   濃色の面（`--navy`）は、ページ背景より青みのスレートにして浮かせる。 */
+   濃色の面（`--navy`）は、ページ背景より少し明るいスレートにして浮かせる。
+   配色は#562で「チャコール × スカイブルー」に改めた。背景・面は紫みを抜いた無彩色寄りにし、
+   アクセントだけを背景と違う色相（青）に置く——背景・選択・文字が同じ藍色だと、コントラスト比は
+   足りていても選択中の行や押せる要素が埋もれ、全体がくすんだ紫に見えたため。ライトモードの藍は変えない。
+   トークン外に直書きした色（`.ai-strip`・`.today-strip`等）もこのブロックで上書きしている。 */
 @media(prefers-color-scheme:dark){
-  :root{--ink:#e6e7f2;--muted:#9a9cb8;--line:#2e3048;--line2:#282a40;--paper:#121320;--page:#0e0f1a;--surface:#1a1b2c;--surface2:#171828;--chip:#25273b;--teal:#4a4fc0;--accent:#a5a8f0;--teal-pale:#24264a;--teal-deep:#c3c5f7;--teal-line:#34376a;--orange:#f0954f;--navy:#262947;--warnbg:#3a2418;--warn:#f0a26e;--amberbg:#38301a;--amber:#ecc178;--soft:#b0b2cc;--faint:#676a85;--fill-adopt:#2a8a59;--fill-adopt-on:#1f6a44;--fill-reject:#b84a5c;--fill-reject-on:#933a49;--fill-detail:#33365a;--sel:#24264a;--biz-teal:#3fb8a8}
-  .cta:hover,.btn-mail:hover{background:#4a4fc0}
+  :root{--ink:#e6edf3;--muted:#8d9aab;--line:#2a3441;--line2:#222b36;--paper:#11161d;--page:#0c1015;--surface:#161b22;--surface2:#13181f;--chip:#212a35;--teal:#2a6bc4;--accent:#6cb6ff;--teal-pale:#172a42;--teal-deep:#a8d3ff;--teal-line:#24466e;--orange:#f0954f;--navy:#1b2430;--warnbg:#3a2418;--warn:#f0a26e;--amberbg:#38301a;--amber:#ecc178;--soft:#b3becb;--faint:#5e6b7b;--fill-adopt:#2a8a59;--fill-adopt-on:#1f6a44;--fill-reject:#b84a5c;--fill-reject-on:#933a49;--fill-detail:#2a3646;--sel:#172a42;--biz-teal:#3fb8a8}
+  .cta:hover,.btn-mail:hover,.login-cta:hover{background:#3479d4}
+  .splash-word,.menu-btn,.update-banner,.codex-strip,.today-strip,.ai-strip{color:#e1e8f0}
+  .codex-strip span,.today-strip .st span{color:#9fb0c3}
+  .codex-strip .auth-tag{background:var(--teal-pale);color:var(--teal-deep)}
+  .codex-strip .more{background:var(--teal-line)}
+  .codex-strip .lamp{background:var(--accent);box-shadow:0 0 0 3px rgba(108,182,255,.22)}
+  .codex-strip .sep{background:#34404f}
+  a.codex-strip:hover{background:#222e3c}a.codex-strip:focus-visible{outline-color:var(--accent)}
+  .ai-strip{background:#172238}
+  .ai-strip .sep{background:#2c3e57}
+  .ai-strip button{background:#1f3352;border-color:#3a5578;color:#e1e8f0}
+  .ai-strip button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .update-banner button:hover{background:#3479d4}
+  .ai-strip .who,.ai-strip .stat.done,.today-strip .st.hl b{color:var(--teal-deep)}
+  .wordmark.dark .relay,.share-favicon{color:var(--accent)}
+  .relay-l path:first-child{stroke:var(--accent)}.relay-l path:last-child{fill:var(--accent)}
+  :root .biz-chips a i.violet,:root .section-title i.violet,:root .biz i.violet,:root .nm-dot.violet,:root .biz-dot.violet{background:#a48df0}
+  .icon-btn{box-shadow:0 3px 8px -4px rgba(0,0,0,.6)}
+  :root .desk-tabs a.active{box-shadow:0 1px 2px rgba(0,0,0,.4)}
   .btn.rj{border-color:#5a3a28}
   .success-banner.error,.share-received.error{border-color:#5a3a28}
   .chip.lang,.chip.collected{background:#1b2c45;color:#9db8ea}
   .chip.kind{background:#232a42;color:#a9b6e0}
-  .by.ai{background:#1b2f3a;color:#9cc4d8}.by.human{background:#2b2442;color:#c1b0ec}
+  .by.ai{background:#1b2f3a;color:#9cc4d8}.by.human{background:#2a2c3a;color:#c6c3e6}
   .mail-frame{background:var(--chip)}
-  .mail-implication{border-left-color:#4a4e9a}
+  .mail-implication{border-left-color:#2f5a8f}
   .ai-hint code{background:rgba(236,193,120,.16)}
-  .triage-tabs a.active b{background:#3d4170}
+  .triage-tabs a.active b{background:var(--teal-line)}
   .login-card,.picker,.mail-sheet{box-shadow:0 18px 44px -24px rgba(0,0,0,.7)}
   .mail-scrim,.picker-scrim,.nav-scrim{background:rgba(0,0,0,.6)}
 }
@@ -269,6 +291,8 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
 .desk-filter .filters{margin:6px 0 4px}
 .desk-filter .filters label{flex:1 1 140px}
 .desk-filter .filters select,.desk-filter .filters input{width:100%}
+/* `.filters`はスマホ幅で企業欄と実行ボタンを隠すため、折りたたみの中では打ち消して全項目を出す（#558）。 */
+@media(max-width:767px){.desk-filter .filters{flex-wrap:wrap;overflow-x:visible;margin-right:0;padding-right:0}.desk-filter .filters select{max-width:none}.desk-filter .filters .keyword{display:flex}.desk-filter .filters button{display:block;width:100%}}
 .desk-list .codex-strip{font-size:11px;padding:8px 12px;margin-bottom:8px;gap:4px 10px}
 .desk-list .codex-strip .queue{margin-left:0}
 .desk-rows{border-top:1px solid var(--line);margin-top:4px}
@@ -347,3 +371,32 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .desk-step{margin-left:0;width:100%;justify-content:space-between}
 }
 @media(prefers-reduced-motion:reduce){.desk-card-body,.desk-bar b{transition:none}}
+
+/* スマホ（767px以下）の下部メニュー（#561）。画面下に浮かぶ丸いリキッドグラス風のバーで、背後の記事が
+   ぼけて透ける。PC・iPadでは出さない（サイドバーがある）。blur非対応の環境では不透明にする。
+   高さは`--dock-h`（バー＋余白＋ホームバーのsafe-area）に揃え、本文の下余白と、画面下に固定する
+   採用／不採用ボタン（`.desk-decide`）の位置をこの値で持ち上げる。 */
+.tab-dock{display:none}
+@media(max-width:767px){
+  :root{--dock-h:calc(88px + env(safe-area-inset-bottom))}
+  .tab-dock{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:58;height:64px;display:flex;align-items:stretch;gap:4px;padding:6px;border-radius:32px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px -10px rgba(40,40,110,.45)}
+  @supports((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+    .tab-dock{background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:rgba(255,255,255,.7);box-shadow:0 10px 30px -10px rgba(40,40,110,.45),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(120,120,200,.12)}
+  }
+  .tab-dock a{flex:1;min-width:0;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;font-weight:600;line-height:1.2;color:var(--muted);text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background .18s ease,color .18s ease}
+  .tab-dock a .ic{width:21px;height:21px}
+  .tab-dock a.active{background:rgba(59,63,168,.14);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(59,63,168,.12)}
+  .content{padding-bottom:calc(36px + var(--dock-h))}
+  .content.desk-page{padding-bottom:0}
+  .desk-read,.desk-list{padding-bottom:var(--dock-h)}
+  .desk-decide{bottom:var(--dock-h);padding-bottom:14px}
+  .update-banner{bottom:calc(var(--dock-h) + 4px)}
+}
+@media(max-width:767px) and (prefers-color-scheme:dark){
+  .tab-dock{background:var(--surface);border-color:var(--line)}
+  @supports((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+    .tab-dock{background:rgba(24,30,38,.55);border-color:rgba(255,255,255,.12);box-shadow:0 10px 30px -10px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12)}
+  }
+  .tab-dock a.active{background:rgba(108,182,255,.16);box-shadow:inset 0 0 0 1px rgba(108,182,255,.2)}
+}
+@media(prefers-reduced-motion:reduce){.tab-dock a{transition:none}}
