@@ -33,7 +33,7 @@ export const viewport: Viewport = {
   // 明るい外観は#552でページ背景（`--paper`）に合わせ、ツールバーが画面と地続きに見えるようにした。
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#f6f6fb" },
-    { media: "(prefers-color-scheme: dark)", color: "#121320" },
+    { media: "(prefers-color-scheme: dark)", color: "#11161d" },
   ],
   viewportFit: "cover",
 };
