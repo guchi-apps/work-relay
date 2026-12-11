@@ -2,14 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Camera, History, LayoutGrid, NotebookPen, Settings } from "lucide-react";
-
-const workspaceLinks = [
-  { href: "/dashboard", icon: LayoutGrid, label: "業界ニュース" },
-  { href: "/dashboard/image-mail", icon: Camera, label: "画像を送る" },
-  { href: "/dashboard/memo", icon: NotebookPen, label: "メモを送る" },
-  { href: "/dashboard/send-log", icon: History, label: "送信履歴" },
-];
+import { Settings } from "lucide-react";
+import { workspaceLinks } from "@/components/nav-links";
 
 // iPad幅（768〜1279px）ではアイコンだけの列になるため、文字は`.nav-label`に入れてCSSで隠し、
 // `title`・`aria-label`で名前を残す（#552）。設定はPC・iPadから辿れる導線が無かったので下端に置く。
