@@ -49,6 +49,18 @@ describe("buildAnalysisPrompt", () => {
     const prompt = buildAnalysisPrompt({ ...article, content: "あ".repeat(CONTENT_PROMPT_LIMIT + 500) }, []);
     assert.ok(!prompt.includes("あ".repeat(CONTENT_PROMPT_LIMIT + 1)));
   });
+
+  it("区分ごとの判定基準を渡し、合わない記事を対象外にさせる（#551）", () => {
+    const prompt = buildAnalysisPrompt(article, [], undefined, { EXTERIOR: "『ポストシーズン』など野球の話題は採用しない。" });
+    assert.match(prompt, /## 区分ごとの判定基準/);
+    assert.match(prompt, /『ポストシーズン』など野球の話題は採用しない。/);
+    assert.match(prompt, /「区分ごとの判定基準」で採用しないとされている記事は対象外/);
+    assert.ok(!prompt.includes("Geminiが主題の記事は対象外です"));
+  });
+
+  it("判定基準を渡さなければ、判定基準の節を出さない", () => {
+    assert.ok(!buildAnalysisPrompt(article, []).includes("## 区分ごとの判定基準"));
+  });
 });
 
 describe("buildOutputSchema", () => {

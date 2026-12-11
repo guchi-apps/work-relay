@@ -5,6 +5,7 @@ import { notifyNewCandidates } from "@/lib/aide-bot-notice";
 import { notifyNewArticlesPush } from "@/lib/push-notice";
 import { runDailyCollection } from "@/lib/collection";
 import { enqueueCollectionSearch } from "@/lib/collection-search";
+import { ensureAllQueryRefreshes } from "@/lib/collection-policy-proposal";
 import { getRequestOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
@@ -17,6 +18,9 @@ export async function POST(request: Request) {
   // ここでは待たない。RSSの収集が例外で落ちてもジョブは積まれるよう、先に積む。積めなくても
   // RSSの収集結果は成功のまま返す（原因はサーバーログへ）。
   const collectionSearch = await queueCollectionSearch(fromCron ? "cron" : "manual");
+  // 判定基準から作ったRSSの検索語が反映済みでなければ作り直しを積む（#551）。判定基準を保存したときに
+  // 積めなかった・失敗した分の取りこぼしと、移行直後の初回の作り直しをここで拾う。区分ごとに握るので落ちない。
+  await ensureAllQueryRefreshes();
   try {
     const result = await runDailyCollection();
     await notifyNewCandidates(result, `${getRequestOrigin(request)}/dashboard`);

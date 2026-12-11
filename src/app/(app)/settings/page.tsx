@@ -19,8 +19,6 @@ export default async function SettingsPage() {
     policy: policies[def.key].policy,
     updatedAt: policies[def.key].updatedAt.toISOString(),
     scope: def.scope,
-    feeds: def.feeds,
-    excludeKeywords: def.excludeKeywords,
     proposal: proposals[def.key] ?? null,
   }));
 

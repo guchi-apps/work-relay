@@ -141,6 +141,23 @@ export function checkConsistency() {
     problems.push(`通知の橋渡しの名前が Swift と TS で一致しません: Swift=${pushName}`);
   }
 
+  // ステータスバーの帯（HeaderBand）は、Webのヘッダーの背景（--paper）とライト・ダークの両方で同じ色にする。
+  // ダーク側が無いと、端末がダーク表示のとき画面上部だけが白く残る（#550）
+  const css = read("src/app/globals.css");
+  const paper = {
+    light: css.match(/:root\{[^}]*?--paper:(#[0-9a-fA-F]{6})/)?.[1],
+    dark: css.match(/@media\(prefers-color-scheme:dark\)\{\s*:root\{[^}]*?--paper:(#[0-9a-fA-F]{6})/)?.[1],
+  };
+  const { colors } = JSON.parse(read("ios/WorkRelay/Assets.xcassets/HeaderBand.colorset/Contents.json"));
+  for (const mode of ["light", "dark"]) {
+    const entry = colors.find((c) => (c.appearances?.[0]?.value ?? "light") === mode);
+    const { red, green, blue } = entry?.color.components ?? {};
+    const band = entry && `#${[red, green, blue].map((v) => v.replace("0x", "")).join("")}`;
+    if (!band || band.toLowerCase() !== paper[mode]?.toLowerCase()) {
+      problems.push(`HeaderBand の${mode}の色が globals.css の --paper と一致しません: iOS=${band} / CSS=${paper[mode]}`);
+    }
+  }
+
   // 開発用のURLをコミットしていない
   if (!/baseURL = URL\(string: "https:\/\/research-desk\.gucchii\.com\/"\)!/.test(appConfig)) {
     problems.push("AppConfig.baseURL が本番URLではありません（開発用のまま？）");

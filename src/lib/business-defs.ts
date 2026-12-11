@@ -25,31 +25,39 @@ export type BusinessDef = {
   defaultPolicy: string;
   color: BusinessColor;
   sortOrder: number;
+  /** RSS収集の検索語。判定基準からAIが作り直す（#551）。画面には出さない。 */
   feeds: BusinessFeed[];
-  /** 収集から外す語（タイトル・発表元に含まれる記事は登録しない）。 */
+  /**
+   * 旧・除外キーワード（タイトル・発表元に含まれる記事は登録しない）。#551で判定基準の文章へ移し、
+   * 区分の検索語を初めて作り直したときに空にする。それまでの移行期間だけ機械的な除外として効く。
+   */
   excludeKeywords: string[];
 };
 
 /**
- * エクステリア事業の除外語の初期値（#452）。「ポスト」は郵便ポスト以外の意味が多いため、
- * 意味の種類ごとに並べている。マイグレーション`industry_business_exclude_keywords`・`industry_business_focus_532`の投入値と同じ内容。
+ * 旧・除外キーワード（#452）を判定基準の文章へ移したときの書き方（#551）。マイグレーション
+ * `policy_only_collection_551`がDBの値から同じ文を組み立てる。語が無ければnull。
  */
-export const EXTERIOR_EXCLUDE_KEYWORDS = [
-  // 野球・スポーツ
-  "ポストシーズン",
-  // 役職・人事
-  "ポストを巡る", "後任ポスト", "要職ポスト",
-  // はがき
-  "ポストはがき", "ポスト葉書",
-  // SNS（Xの投稿）
-  "Xのポスト", "ポストした",
-  // 時代区分
-  "ポストコロナ",
-  // 同名のIT企業（サインポスト株式会社・株価）
-  "サインポスト株",
-];
+export function excludeKeywordsSentence(words: readonly string[]): string | null {
+  return words.length ? `題名や発表元に次の語を含む記事は採用しない: ${words.join("、")}` : null;
+}
 
-/** マイグレーションが投入する値と同じ内容（最新は`industry_business_focus_532`）。変えるときは両方を揃える。 */
+/** #551より前に除外キーワードとして持っていたエクステリア事業の語。いまは判定基準の初期値の文章に入っている。 */
+const EXTERIOR_LEGACY_EXCLUDE_KEYWORDS = ["ポストシーズン", "ポストを巡る", "後任ポスト", "要職ポスト", "ポストはがき", "ポスト葉書", "Xのポスト", "ポストした", "ポストコロナ", "サインポスト株"];
+
+/**
+ * 収集・解析プロンプトに直書きしていた区分別の固定ルール（#532）。#551で判定基準の文章へ移した。
+ * マイグレーション`policy_only_collection_551`の`CASE`と同じ文面。
+ */
+const FOCUS_RULES = {
+  EXTERIOR: "宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報（新商品・仕様・価格など）を中心に紹介し、置き配・ドローン配送などの配送の事例も選ぶ。同じ名前のIT企業「サインポスト株式会社」の記事（決算・株価・システム開発など）は採用しない。「ポスト」は郵便受けとしてのポストだけを対象にし、野球のポストシーズン・役職や人事のポスト・ポストはがき・SNSの投稿（Xのポスト）など別の意味の記事は採用しない。",
+  LOCKER: "海外の事例は、新しい要素（新しい機能・形態・使い方・事業モデル）があるものだけを選ぶ。既存サービスの単なる増設・設置拠点の追加・提携拡大は採用しない。該当が無ければ海外は0件でよい。",
+  AI: "Copilot（Microsoft Copilot・Microsoft 365 Copilot・GitHub Copilot等）を中心に扱い、Geminiが主題の記事は採用しない。採用するのは、主要な新機能・大型アップデート・新プランの追加か、業務でどう活用されているかが具体的に分かる活用事例のどちらかで、重要度が高いものだけ。企業の参入・提携・人事・資金調達・買収、細かい料金改定、小規模な修正・軽微なアップデート、噂・予想、単なる解説・入門記事は採用しない。",
+};
+
+const policyLines = (...lines: (string | null)[]) => lines.filter((line): line is string => line !== null).join("\n");
+
+/** マイグレーションが投入する値と同じ内容（最新は`policy_only_collection_551`）。変えるときは両方を揃える。 */
 export const DEFAULT_BUSINESSES: BusinessDef[] = [
   {
     key: "EXTERIOR",
@@ -57,7 +65,7 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
     shortLabel: "エクステリア",
     hint: "戸建て · 宅配ボックス · サインポスト · 宅配ポスト · 機能門柱",
     scope: "宅配ボックス、サインポスト、宅配ポスト（郵便ポストを含む）、機能門柱の商品を中心に、置き配・ドローン配送・配送ロボットの事例、防犯（なりすまし受け取り・盗難）、施工性",
-    defaultPolicy: "宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報を中心に、置き配・ドローン配送などの事例も含めて、一次情報を優先する。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。",
+    defaultPolicy: policyLines("宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報を中心に、置き配・ドローン配送などの事例も含めて、一次情報を優先する。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。", FOCUS_RULES.EXTERIOR, excludeKeywordsSentence(EXTERIOR_LEGACY_EXCLUDE_KEYWORDS)),
     color: "teal",
     sortOrder: 1,
     feeds: [
@@ -65,7 +73,7 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
       { name: "サインポストの商品情報", query: "サインポスト (表札 OR 門柱 OR 宅配 OR 外構 OR エクステリア)", lang: "ja" },
       { name: "置き配・ドローン配送の事例", query: "(置き配 OR ドローン配送 OR 配送ロボット) (実証 OR 事例 OR 導入)", lang: "ja" },
     ],
-    excludeKeywords: EXTERIOR_EXCLUDE_KEYWORDS,
+    excludeKeywords: [],
   },
   {
     key: "LOCKER",
@@ -73,7 +81,7 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
     shortLabel: "ロッカー",
     hint: "マルチロッカー · セルフ発送 · 競合・類似サービス",
     scope: "マルチロッカー、セルフ発送機、PUDO・SMARI・Amazon Hub等の受取／発送／返品、ロッカーの運用・設置・事業性。海外の事例は新しい要素（機能・形態・使い方・事業モデル）があるものだけ",
-    defaultPolicy: "マルチロッカーについて、商品企画、市場、導入、制度、安全性に役立つ一次情報を優先する。海外の事例は新しい要素があるものだけを採用し、単なる増設・提携拡大は採用しない。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。",
+    defaultPolicy: policyLines("マルチロッカーについて、商品企画、市場、導入、制度、安全性に役立つ一次情報を優先する。海外の事例は新しい要素があるものだけを採用し、単なる増設・提携拡大は採用しない。話題の背景に出るだけの記事、人事・芸能・スポーツなど事業と直接関係しない記事は採用しない。", FOCUS_RULES.LOCKER),
     color: "orange",
     sortOrder: 2,
     feeds: [
@@ -88,14 +96,14 @@ export const DEFAULT_BUSINESSES: BusinessDef[] = [
     shortLabel: "AI",
     hint: "Copilot · 生成AI · 業務活用",
     scope: "Microsoft Copilot（Microsoft 365 Copilot・GitHub Copilot等）の主要な新機能・大型アップデートと、業務での具体的な活用事例。Geminiは対象外",
-    defaultPolicy: "Copilotについて、主要な新機能・大型アップデートと、業務での具体的な活用事例に絞って一次情報を優先する。Geminiの記事、企業の参入・提携・人事・資金調達、細かい料金改定、小規模な更新、話題の背景に出るだけの記事は採用しない。該当が無ければ採用しなくてよい。",
+    defaultPolicy: policyLines("Copilotについて、主要な新機能・大型アップデートと、業務での具体的な活用事例に絞って一次情報を優先する。Geminiの記事、企業の参入・提携・人事・資金調達、細かい料金改定、小規模な更新、話題の背景に出るだけの記事は採用しない。該当が無ければ採用しなくてよい。", FOCUS_RULES.AI, excludeKeywordsSentence(["Gemini", "ジェミニ"])),
     color: "violet",
     sortOrder: 3,
     feeds: [
       { name: "Copilotの公開情報", query: "(Copilot OR \"Microsoft 365 Copilot\" OR \"GitHub Copilot\") (新機能 OR アップデート OR 活用事例)", lang: "ja" },
       { name: "Copilotの海外情報", query: "(\"Microsoft Copilot\" OR \"Microsoft 365 Copilot\" OR \"GitHub Copilot\") (new feature OR launches OR rollout OR use case)", lang: "en" },
     ],
-    excludeKeywords: ["Gemini", "ジェミニ"],
+    excludeKeywords: [],
   },
 ];
 
@@ -119,7 +127,7 @@ export function normalizeExcludeKeywords(value: unknown): string[] {
   return result.slice(0, 100);
 }
 
-/** 登録キーワード（RSS検索語）1件の長さ・件数の上限（#508。AIの調整案で増減できるようにしたため）。 */
+/** RSS検索語1件の長さ・件数の上限（#508。#551からは判定基準からAIが作るため、その出力の上限）。 */
 export const FEED_QUERY_LIMIT = 500;
 export const FEED_NAME_LIMIT = 100;
 export const FEED_COUNT_LIMIT = 10;
