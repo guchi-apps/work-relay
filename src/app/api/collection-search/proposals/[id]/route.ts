@@ -6,7 +6,7 @@ export const runtime = "nodejs";
 
 /**
  * 調整案を「登録し直す」（`action: "apply"`）か「破棄する」（`action: "discard"`）（#508）。
- * 案を作った後に基準・キーワードが変わっていれば、登録し直しは409（`stale`）で断る。
+ * 案を作った後に判定基準が変わっていれば、登録し直しは409（`stale`）で断る。
  */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
   const user = await getCurrentUser();
@@ -18,6 +18,6 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
   if (parsed?.action !== "apply" && parsed?.action !== "discard") return json({ error: "invalid_action" }, 400);
   const result = parsed.action === "apply" ? await applyPolicyProposal(id) : await discardPolicyProposal(id);
   if (!result.ok) return json({ error: result.reason }, result.reason === "not_found" ? 404 : 409);
-  const current = result.current ? { policy: result.current.policy, feeds: result.current.feeds, excludeKeywords: result.current.excludeKeywords, updatedAt: result.current.updatedAt.toISOString() } : null;
+  const current = result.current ? { policy: result.current.policy, updatedAt: result.current.updatedAt.toISOString() } : null;
   return json({ proposal: result.proposal, current }, 200);
 }

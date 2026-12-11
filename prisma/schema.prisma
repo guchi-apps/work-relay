@@ -33,7 +33,10 @@ model IndustryBusiness {
   defaultPolicy String   @db.Text
   color         String   @default("teal") @db.VarChar(16)
   sortOrder     Int      @default(0)
+  // RSS収集の検索語。#551からは判定基準からAIが作り直す（QUERY_REFRESH）もので、画面には出さない。
   feeds         Json
+  // 旧・除外キーワード。#551で判定基準の文章へ移した。区分の検索語を初めて作り直したときに空にする
+  // （それまではRSS・AI収集の機械的な除外として効かせ、移行直後にノイズが採用枠を占めないようにする）。
   excludeKeywords Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt
@@ -331,16 +334,27 @@ enum PolicyProposalStatus {
   FAILED
 }
 
-// 「AIに調整を依頼」で作る、判定基準・登録キーワード・除外キーワードの調整案（#508）。
-// 依頼のたびに1行積み、記事解析と同じ常駐ポーラーが案を作る（`src/lib/collection-policy-proposal.ts`）。
+// 判定基準まわりのAIジョブの種類（#551）。
+// USER_REQUEST: 「AIに調整を依頼」の調整案。AUTO_REVIEW: 日次収集が不採用記事から作った修正案（作成済みの`READY`で積む）。
+// QUERY_REFRESH: 判定基準からRSSの検索語を作り直すジョブ。画面には出さず、完了したら検索語へ自動で反映する。
+enum PolicyProposalKind {
+  USER_REQUEST
+  AUTO_REVIEW
+  QUERY_REFRESH
+}
+
+// 判定基準の調整案（#508）と、検索語の作り直し（#551）。
+// 調整案は依頼のたびに1行積み、記事解析と同じ常駐ポーラーが案を作る（`src/lib/collection-policy-proposal.ts`）。
 // 案は`READY`で止まり、画面で差分を確かめて「登録し直す」（`APPLIED`）まで現在値を変えない。
-// `base*`はポーラーが取った時点の現在値で、登録し直すときに現在値と一致しなければ拒否する
-// （日次収集の自動見直し・除外キーワードの手編集で、案の前提が変わっていることがあるため）。
+// `basePolicy`はポーラーが取った時点の判定基準で、登録し直すときにいまの値と一致しなければ拒否する。
+// `baseFeeds`・`baseExcludeKeywords`・`proposedExcludeKeywords`は#551より前の調整案の記録で、今は書かない。
 model CollectionPolicyProposal {
   id                      String               @id @default(cuid())
+  kind                    PolicyProposalKind   @default(USER_REQUEST)
   business                String               @db.VarChar(32)
   businessDef             IndustryBusiness     @relation(fields: [business], references: [key])
-  // 区分ごとに作成中（QUEUED・RUNNING）を1本に絞る鍵。作成中だけ区分のキーが入り、終了時にnullへ戻す。
+  // 作成中（QUEUED・RUNNING）を1本に絞る鍵。作成中だけ値が入り、終了時にnullへ戻す。
+  // 調整案は区分のキー、検索語の作り直しは`<区分>:queries`（調整案と互いに塞がないよう分ける）。
   activeKey               String?              @unique @db.VarChar(32)
   status                  PolicyProposalStatus @default(QUEUED)
   instruction             String               @db.Text
@@ -355,6 +369,7 @@ model CollectionPolicyProposal {
   baseFeeds               Json?
   baseExcludeKeywords     Json?
   proposedPolicy          String?              @db.Text
+  // 検索語の作り直し（QUERY_REFRESH）で作った検索語。調整案では使わない。
   proposedFeeds           Json?
   proposedExcludeKeywords Json?
   explanation             String?              @db.Text

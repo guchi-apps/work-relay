@@ -5,6 +5,7 @@ import { tokenColumns, type TokenUsage } from "@/lib/ai-usage";
 import { claimCollectionSearchJobs, releaseExpiredCollectionSearchLeases, reportCollectionSearchResult } from "@/lib/collection-search";
 import { claimPolicyProposalJobs, isPolicyProposalJob, releaseExpiredPolicyProposalLeases, reportPolicyProposalResult } from "@/lib/collection-policy-proposal";
 import { getBusinesses } from "@/lib/businesses";
+import { getCollectionSearchPolicies } from "@/lib/collection-search-settings";
 import { buildAnalysisPrompt, buildOutputSchema, parseAnalysisPayload, parseAnnouncedOn, type AnalysisImportanceValue, type AnalysisPeerArticle, type AnalysisRelevanceValue } from "@/lib/analysis-prompt";
 import { getWeekRange, weekCondition } from "@/lib/industry-information";
 
@@ -136,6 +137,8 @@ export async function claimAnalysisJobs(input: ClaimInput, now = new Date()): Pr
   const candidates = claimed.length < take ? await prisma.articleAnalysisJob.findMany({ where: { status: "QUEUED" }, orderBy: { queuedAt: "asc" }, take: take - claimed.length, select: { id: true, articleId: true } }) : [];
 
   const businesses = await getBusinesses();
+  // 記事の採否は区分ごとの判定基準で判断させる（#551）。解析する記事が無い回は読まない。
+  const policies = candidates.length ? Object.fromEntries(Object.entries(await getCollectionSearchPolicies()).map(([key, value]) => [key, value.policy])) : {};
   for (const candidate of candidates) {
     // 実行は取得した順に1件ずつ。何番目に始まる見込みかでリースの期限を決める。
     const leaseExpiresAt = leaseExpiresAtForSlot(now, claimed.length);
@@ -154,7 +157,7 @@ export async function claimAnalysisJobs(input: ClaimInput, now = new Date()): Pr
       kind: "article",
       articleId: article.id,
       articleTitle: article.title,
-      prompt: buildAnalysisPrompt(article, await loadWeekPeers(article.id, article.publishedAt ?? article.occurredAt ?? article.collectedAt, now), businesses),
+      prompt: buildAnalysisPrompt(article, await loadWeekPeers(article.id, article.publishedAt ?? article.occurredAt ?? article.collectedAt, now), businesses, policies),
       outputSchema: buildOutputSchema(businesses),
       leaseExpiresAt: leaseExpiresAt.toISOString(),
     });
@@ -203,8 +206,8 @@ export async function reportAnalysisResult(input: ReportInput, now = new Date())
   if (!job) {
     if (await isPolicyProposalJob(input.jobId)) {
       const result = await reportPolicyProposalResult(input, now);
-      // 報告APIの応答はジョブ状態の語彙で返す（案が出来た＝完了）。
-      return result.ok ? { ok: true, status: result.status === "READY" ? "COMPLETED" : "FAILED" } : result;
+      // 報告APIの応答はジョブ状態の語彙で返す（案が出来た・検索語を作り直した＝完了）。
+      return result.ok ? { ok: true, status: result.status === "FAILED" ? "FAILED" : "COMPLETED" } : result;
     }
     return reportCollectionSearchResult(input, now);
   }

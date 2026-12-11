@@ -66,18 +66,27 @@ describe("buildCollectionSearchPrompt", () => {
 
   it("AI関連は大きな変更点だけに絞り、他の区分より少ない上限にする（#424）", () => {
     const prompt = buildCollectionSearchPrompt(NOW);
-    assert.ok(prompt.includes("AI関連の絞り込み"));
-    assert.ok(prompt.includes(`${articleLimitFor("AI")}件までにします`));
-    assert.ok(prompt.includes("提携・人事・資金調達"));
+    assert.ok(prompt.includes(`AI関連は${articleLimitFor("AI")}件までにします`));
     assert.ok(articleLimitFor("AI") < COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
     assert.equal(articleLimitFor("EXTERIOR"), COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
   });
 
-  it("区分ごとの重点と除外を固定ルールとして渡す（#532）", () => {
+  it("区分別の固定ルールはプロンプトに直書きせず、判定基準として渡す（#551）", () => {
     const prompt = buildCollectionSearchPrompt(NOW);
-    assert.ok(prompt.includes("宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報"));
-    assert.ok(prompt.includes("新しい要素"));
-    assert.ok(prompt.includes("Geminiの記事は採用しません"));
+    assert.ok(!prompt.includes("他の基準・調整指示より優先"));
+    assert.ok(!prompt.includes("Geminiの記事は採用しません"));
+    const withPolicy = buildCollectionSearchPrompt(NOW, { AI: { policy: DEFAULT_BUSINESSES[2].defaultPolicy, instruction: null, rejectedArticles: [], existingArticles: [] } });
+    assert.ok(withPolicy.includes("Geminiが主題の記事は採用しない"));
+    assert.ok(withPolicy.includes("区分ごとの判定基準（利用者が決めた条件"));
+  });
+
+  it("初期値の判定基準には、移した固定ルールと旧・除外キーワードが入っている（#551）", () => {
+    const [exterior, locker, ai] = DEFAULT_BUSINESSES;
+    assert.ok(exterior.defaultPolicy.includes("サインポスト株式会社"));
+    assert.ok(exterior.defaultPolicy.includes("題名や発表元に次の語を含む記事は採用しない: ポストシーズン、"));
+    assert.ok(locker.defaultPolicy.includes("新しい要素（新しい機能・形態・使い方・事業モデル）"));
+    assert.ok(ai.defaultPolicy.includes("Gemini、ジェミニ"));
+    for (const def of DEFAULT_BUSINESSES) assert.deepEqual(def.excludeKeywords, []);
   });
 
   it("URLを推測で作らせない", () => {
@@ -259,7 +268,8 @@ describe("parseCollectionSearchPayload", () => {
     const result = parseCollectionSearchPayload({
       articles: [],
       nextPolicies: [
-        { business: "AI", policy: "AIの基準" },
+        { business: "AI", policy: "AIの基準", explanation: " 不採用の傾向を足しました " },
+        { business: "LOCKER", policy: "ロッカーの基準" },
         { business: "EXTERIOR", policy: "  " },
         { business: "UNKNOWN", policy: "x" },
         "壊れた要素",
@@ -267,7 +277,7 @@ describe("parseCollectionSearchPayload", () => {
     });
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.deepEqual(result.nextPolicies, { AI: "AIの基準" });
+    assert.deepEqual(result.nextPolicies, { AI: { policy: "AIの基準", explanation: "不採用の傾向を足しました" }, LOCKER: { policy: "ロッカーの基準", explanation: null } });
   });
 
   it("AI関連の記事も区分ごとの上限つきで受ける", () => {
@@ -279,14 +289,9 @@ describe("parseCollectionSearchPayload", () => {
   });
 });
 
-describe("除外キーワード（#452）", () => {
+describe("旧・除外キーワード（#452。#551で判定基準へ移し、検索語の初回の作り直しまでの移行期間だけ効く）", () => {
   const exterior = { ...DEFAULT_BUSINESSES[0], excludeKeywords: ["ポストシーズン", "ポストはがき"] };
   const businesses = [exterior, ...DEFAULT_BUSINESSES.slice(1)];
-
-  it("プロンプトに除外語が載る", () => {
-    const prompt = buildCollectionSearchPrompt(NOW, undefined, businesses);
-    assert.match(prompt, /ポストシーズン、ポストはがき/);
-  });
 
   it("除外語に当たる記事は取り込まず、全件が当たっても失敗にしない", () => {
     const result = parseCollectionSearchPayload({ articles: [article({ title: "大谷翔平 ポストシーズンの結果" })] }, businesses);

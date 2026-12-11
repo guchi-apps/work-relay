@@ -35,6 +35,11 @@ GitHubリポジトリ名は`guchi-apps/work-relay`（#263。旧`research-desk`�
 1か所で、呼び出し側へ提供元名（`codex`・`chatgpt`など）を直書きしない。足す手順は
 [docs/llm-providers.md](docs/llm-providers.md)。
 
+**業界ニュースの収集条件は、区分ごとの判定基準（`collection_search_policy`）1つに集約してある**（#551）。
+AI検索収集・RSSの検索語（判定基準からAIが作り直す）・記事解析の採否がすべてこれに従う。収集・解析のプロンプトへ
+区分別の固定ルールや除外語を直書きしない（利用者が判定基準を変えても効かない条件になる）。仕組みは
+[docs/architecture.md](docs/architecture.md)の「判定基準だけで収集する（#551）」。
+
 **本番のPM2にはプロセスが2つある**（#86）。Next.js本体（`research-desk`）と、記事AI解析の
 ポーラー（`research-desk-analysis-worker`。VPS上のCodex CLIを起動する）で、どちらも
 `deploy/ecosystem.config.js`に居る。本番デプロイはVPSの`app-deploy-gate`が行い（#302）、gateは
