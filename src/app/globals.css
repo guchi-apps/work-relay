@@ -349,3 +349,32 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .desk-step{margin-left:0;width:100%;justify-content:space-between}
 }
 @media(prefers-reduced-motion:reduce){.desk-card-body,.desk-bar b{transition:none}}
+
+/* スマホ（767px以下）の下部メニュー（#561）。画面下に浮かぶ丸いリキッドグラス風のバーで、背後の記事が
+   ぼけて透ける。PC・iPadでは出さない（サイドバーがある）。blur非対応の環境では不透明にする。
+   高さは`--dock-h`（バー＋余白＋ホームバーのsafe-area）に揃え、本文の下余白と、画面下に固定する
+   採用／不採用ボタン（`.desk-decide`）の位置をこの値で持ち上げる。 */
+.tab-dock{display:none}
+@media(max-width:767px){
+  :root{--dock-h:calc(88px + env(safe-area-inset-bottom))}
+  .tab-dock{position:fixed;left:16px;right:16px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:58;height:64px;display:flex;align-items:stretch;gap:4px;padding:6px;border-radius:32px;background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 30px -10px rgba(40,40,110,.45)}
+  @supports((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+    .tab-dock{background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);border-color:rgba(255,255,255,.7);box-shadow:0 10px 30px -10px rgba(40,40,110,.45),inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(120,120,200,.12)}
+  }
+  .tab-dock a{flex:1;min-width:0;border-radius:26px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;font-weight:600;line-height:1.2;color:var(--muted);text-decoration:none;-webkit-tap-highlight-color:transparent;transition:background .18s ease,color .18s ease}
+  .tab-dock a .ic{width:21px;height:21px}
+  .tab-dock a.active{background:rgba(59,63,168,.14);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(59,63,168,.12)}
+  .content{padding-bottom:calc(36px + var(--dock-h))}
+  .content.desk-page{padding-bottom:0}
+  .desk-read,.desk-list{padding-bottom:var(--dock-h)}
+  .desk-decide{bottom:var(--dock-h);padding-bottom:14px}
+  .update-banner{bottom:calc(var(--dock-h) + 4px)}
+}
+@media(max-width:767px) and (prefers-color-scheme:dark){
+  .tab-dock{background:var(--surface);border-color:var(--line)}
+  @supports((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+    .tab-dock{background:rgba(30,31,52,.55);border-color:rgba(255,255,255,.12);box-shadow:0 10px 30px -10px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.12)}
+  }
+  .tab-dock a.active{background:rgba(165,168,240,.18);box-shadow:inset 0 0 0 1px rgba(165,168,240,.2)}
+}
+@media(prefers-reduced-motion:reduce){.tab-dock a{transition:none}}
