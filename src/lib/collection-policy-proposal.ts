@@ -380,22 +380,27 @@ export async function reportPolicyProposalResult(input: ReportPolicyProposalInpu
   if (!parsed.ok) return failInvalid(`調整案を読み取れませんでした: ${parsed.error}`);
 
   // 作成中に判定基準が保存されていたら、その案は登録できないので確認待ちにせず破棄扱いにする（#558）。
-  const current = await getCollectionSearchPolicy(job.business);
-  const status = current.policy === job.basePolicy ? "READY" : "DISCARDED";
-
-  await prisma.collectionPolicyProposal.update({
-    where: { id: job.id },
-    data: {
-      ...finished,
-      status,
-      resolvedAt: status === "DISCARDED" ? now : null,
-      failureKind: null,
-      failureMessage: null,
-      proposedPolicy: parsed.policy,
-      explanation: parsed.explanation || null,
-      model: input.model,
-      ...tokenColumns(input.usage),
-    },
+  // 基準の確認と案の更新は1つのトランザクションにまとめ、基準の行をロックして読む。
+  // 別々にすると、その間に保存された基準に対して古い基準の案がREADYのまま残る。
+  await getCollectionSearchPolicy(job.business); // 行が無ければ既定値で作っておく（ロックする行を確実に在るようにする）
+  const status = await prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ policy: string }[]>`SELECT policy FROM collection_search_policy WHERE business = ${job.business} FOR UPDATE`;
+    const next = rows[0] !== undefined && rows[0].policy === job.basePolicy ? ("READY" as const) : ("DISCARDED" as const);
+    await tx.collectionPolicyProposal.update({
+      where: { id: job.id },
+      data: {
+        ...finished,
+        status: next,
+        resolvedAt: next === "DISCARDED" ? now : null,
+        failureKind: null,
+        failureMessage: null,
+        proposedPolicy: parsed.policy,
+        explanation: parsed.explanation || null,
+        model: input.model,
+        ...tokenColumns(input.usage),
+      },
+    });
+    return next;
   });
   await prisma.analysisWorker.updateMany({ where: { host: input.host }, data: { lastSeenAt: now, lastError: null } });
   return { ok: true, status };
