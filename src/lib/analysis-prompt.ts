@@ -71,7 +71,11 @@ function isoDate(date: Date | null): string {
  * 記事本文・原典URL・取得日・同じ週の既存記事を入力に含める。出力の形はJSON Schemaで縛るため、
  * ここでは「何を見て何を書くか」だけを指示し、キー名の列挙は繰り返さない。
  */
-export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: AnalysisPeerArticle[], businesses: BusinessDef[] = DEFAULT_BUSINESSES): string {
+/**
+ * `policies`は区分のキー → 利用者が決めた判定基準（`collection_search_policy`。#551）。RSSで拾った記事も
+ * AI検索収集と同じ判定基準で採否を判断させる。渡さなければ対象範囲（`scope`）だけで判定する。
+ */
+export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: AnalysisPeerArticle[], businesses: BusinessDef[] = DEFAULT_BUSINESSES, policies: Record<string, string> = {}): string {
   const defs = sortBusinesses(businesses);
   const content = article.content ? article.content.slice(0, CONTENT_PROMPT_LIMIT) : null;
   const peerLines = peers.length
@@ -86,10 +90,15 @@ export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: Analy
     "",
     ...defs.map((def) => `- ${def.label}（${def.key}）: ${def.scope}`),
     "- 対象外（OUT_OF_SCOPE）: 上のどの区分にも実質的に関係しない記事。芸能・スポーツ・事件など、各区分の話題が背景や小道具としてしか登場しないものは対象外にしてください。語句が一致するだけで対象に含めないこと。",
-    ...(findBusiness(defs, "EXTERIOR") ? ["- 同じ名前のIT企業「サインポスト株式会社」の記事（決算・株価・システム開発など）は対象外です。"] : []),
-    ...(findBusiness(defs, "LOCKER") ? ["- 海外のロッカーの記事で、新しい要素（機能・形態・使い方・事業モデル）が無いもの（単なる増設・設置拠点の追加・提携拡大）は対象外です。"] : []),
-    ...(findBusiness(defs, "AI") ? ["- Geminiが主題の記事は対象外です。"] : []),
-    "",
+    ...(defs.some((def) => policies[def.key])
+      ? [
+          "- 区分に関係する記事でも、下の「区分ごとの判定基準」で採用しないとされている記事は対象外（OUT_OF_SCOPE）にしてください。判定基準は利用者が決めた条件で、ほかの観点と食い違うときは判定基準に従います。",
+          "",
+          "## 区分ごとの判定基準",
+          "",
+          ...defs.filter((def) => policies[def.key]).flatMap((def) => [`### ${def.label}（${def.key}）`, "", policies[def.key], ""]),
+        ]
+      : [""]),
     "判定は必ず理由（reason）と信頼度（confidence, 0〜1）を伴わせてください。対象外・誤分類だと判断した場合は、そう考えた根拠を noiseReason に書いてください。",
     "",
     "## 書いてほしい内容",

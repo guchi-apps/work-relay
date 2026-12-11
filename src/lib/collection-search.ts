@@ -7,7 +7,8 @@ import { buildCollectionSearchPrompt, buildCollectionSearchSchema, COLLECTION_SE
 import { formatIsoDate } from "@/lib/jst-week";
 import { getWeekRange } from "@/lib/jst-week";
 import { weekCondition } from "@/lib/industry-information";
-import { getCollectionSearchPolicies, saveCollectionSearchPolicy } from "@/lib/collection-search-settings";
+import { getCollectionSearchPolicies } from "@/lib/collection-search-settings";
+import { createAutoReviewProposal } from "@/lib/collection-policy-proposal";
 import { notifyNewCandidates } from "@/lib/aide-bot-notice";
 import { notifyNewArticlesPush } from "@/lib/push-notice";
 
@@ -155,7 +156,14 @@ export async function reportCollectionSearchResult(input: ReportCollectionSearch
     return { ok: true, status: "FAILED" };
   }
 
-  for (const [business, policy] of Object.entries(parsed.nextPolicies)) await saveCollectionSearchPolicy(business, policy, job.startedAt ?? now);
+  // 判定基準は上書きせず、確認待ちの修正案として積む（#551）。案を作れなくても取り込みは続ける。
+  for (const [business, next] of Object.entries(parsed.nextPolicies)) {
+    try {
+      await createAutoReviewProposal(business, next.policy, next.explanation, job.startedAt ?? now, now);
+    } catch (error) {
+      console.error(`判定基準の修正案を積めませんでした（job=${job.id}, business=${business}）`, error);
+    }
+  }
 
   let imported;
   try {

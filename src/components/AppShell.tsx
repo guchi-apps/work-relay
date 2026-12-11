@@ -6,13 +6,13 @@ import { Camera, Menu, NotebookPen, Settings, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/BrandMark";
 import SidebarNav from "@/components/SidebarNav";
-import { DIRECTION_LOCK_PX, SWIPE_DIRECTION_RATIO, SWIPE_MIN_DISTANCE_PX, WIDE_EDGE_ZONE_PX } from "@/lib/nav-swipe";
 
 const IMAGE_MAIL_PATH = "/dashboard/image-mail";
 const MEMO_PATH = "/dashboard/memo";
 const SETTINGS_PATH = "/settings";
 
-// アプリ全体の外殻。PC・iPad（768px以上）ではサイドバーを左に出したままにし、スマホでは
+// アプリ全体の外殻。PC・iPad（768px以上）ではサイドバーを左に出したままにし（#552で白地に変え、
+// iPad幅（1279px以下）ではアイコンだけの細い列にする）、スマホでは
 // globals.cssの`@media(max-width:767px)`でサイドバーを引き出し（ドロワー）へ切り替え、
 // 上部の固定バーから開けるようにする（#80。それまでスマホはサイドバーごと非表示で、
 // 「画像を送る」画面への導線が画面上に1つも無かった）。
@@ -44,85 +44,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") setOpen(false);
     }
-
-    // 開きやすさを優先して広く取る（#123）。週送りスワイプとの取り合いは#476で無くなった。
-    const edgeZonePx = WIDE_EDGE_ZONE_PX;
-
-    let start: { x: number; y: number } | null = null;
-    let fromEdge = false;
-    let horizontalConfirmed = false;
-
-    function handleTouchStart(event: TouchEvent) {
-      if (event.touches.length !== 1) {
-        start = null;
-        return;
-      }
-      const touch = event.touches[0];
-      start = { x: touch.clientX, y: touch.clientY };
-      fromEdge = touch.clientX <= edgeZonePx;
-      horizontalConfirmed = false;
-    }
-
-    // 境界内から始まったタッチが横方向のドラッグだと確定した時点でだけpreventDefault()する。
-    // タップ・縦スクロールと区別が付かないtouchstart時点で止めると、☰ボタンの左側やドロワー内
-    // リンク、本文の縦スクロールまで巻き込んで押せなくなる（#123の計画レビューで指摘）。
-    // 確定後はiOS Safariのエッジバック（「戻る」）ジェスチャーへ先に奪われないよう止め続ける。
-    function handleTouchMove(event: TouchEvent) {
-      if (!start || !fromEdge) return;
-      if (horizontalConfirmed) {
-        event.preventDefault();
-        return;
-      }
-      const touch = event.touches[0];
-      if (!touch) return;
-      const dx = touch.clientX - start.x;
-      const dy = touch.clientY - start.y;
-      const absDx = Math.abs(dx);
-      const absDy = Math.abs(dy);
-      if (absDx < DIRECTION_LOCK_PX && absDy < DIRECTION_LOCK_PX) return; // まだタップと区別できない
-      if (absDx > absDy) {
-        horizontalConfirmed = true;
-        event.preventDefault();
-      } else {
-        fromEdge = false; // 縦スクロールと確定したので、この指の動きにはもう関与しない
-      }
-    }
-
-    function handleTouchEnd(event: TouchEvent) {
-      const origin = start;
-      start = null;
-      if (!origin || event.touches.length !== 0) return; // 全指が離れるまで確定しない
-      const touch = event.changedTouches[0];
-      if (!touch) return;
-      const dx = touch.clientX - origin.x;
-      const dy = touch.clientY - origin.y;
-      const absDx = Math.abs(dx);
-      if (absDx < SWIPE_MIN_DISTANCE_PX || absDx < Math.abs(dy) * SWIPE_DIRECTION_RATIO) return;
-      // 左端からの右スワイプで開き、どこからでも左スワイプで閉じる。
-      if (dx > 0) {
-        if (fromEdge) setOpen(true);
-      } else {
-        setOpen(false);
-      }
-    }
-
-    function handleTouchCancel() {
-      start = null;
-    }
-
+    // 左端からの右スワイプでメニューを開く操作（#80・#123）は#552でやめた。業界ニュースの本文カードが
+    // 左右スワイプを不採用／採用に使うため、取り合わないよう☰ボタンからだけ開く。
     document.addEventListener("keydown", handleKeyDown);
-    document.addEventListener("touchstart", handleTouchStart, { passive: true });
-    // 横方向確定後にpreventDefault()を呼ぶため、このリスナーだけpassive: falseにする。
-    document.addEventListener("touchmove", handleTouchMove, { passive: false });
-    document.addEventListener("touchend", handleTouchEnd, { passive: true });
-    document.addEventListener("touchcancel", handleTouchCancel, { passive: true });
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.removeEventListener("touchstart", handleTouchStart);
-      document.removeEventListener("touchmove", handleTouchMove);
-      document.removeEventListener("touchend", handleTouchEnd);
-      document.removeEventListener("touchcancel", handleTouchCancel);
-    };
+    return () => document.removeEventListener("keydown", handleKeyDown);
   }, []);
 
   return (
@@ -140,7 +65,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <aside className="sidebar" onClick={closeIfLinkClicked}>
         <div className="brand">
-          <BrandLogo tone="dark" />
+          <BrandLogo tone="light" className="sidebar-brand" />
         </div>
         <SidebarNav />
       </aside>

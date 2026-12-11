@@ -8,7 +8,7 @@ import type { MetadataRoute } from "next";
  * ホーム画面アプリは対応していないため、ショートカットから同じ受け口を呼ぶ（`docs/share-shortcut.md`）。
  * 受け口は`src/app/api/share/inbox/route.ts`で、Service Workerは使わない（#68）。
  *
- * アイコン・配色は`src/app/globals.css`の`--navy`/`--teal`/`--paper`と揃えている（#46）。
+ * 配色は`src/app/globals.css`の`--navy`/`--teal`と揃えている（#46。#552で藍色系へ改めた）。
  * アイコンの原本は`public/brand/*.svg`で、PNGは`scripts/generate-brand-icons.sh`で作る（#225）。
  * 旧アイコンと別のURLにしてあるのは、インストール済みPWAに差し替えを検知させるため。
  */
@@ -19,8 +19,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "私用スマホで集めた業界ニュースや撮った写真を、社用PC・社用メールへ届ける個人用ツール",
     start_url: "/dashboard",
     display: "standalone",
-    background_color: "#1d3440",
-    theme_color: "#087f78",
+    background_color: "#1d2040",
+    theme_color: "#3b3fa8",
     lang: "ja",
     share_target: {
       action: "/api/share/inbox",

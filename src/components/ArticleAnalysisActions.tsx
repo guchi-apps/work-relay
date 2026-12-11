@@ -21,6 +21,8 @@ type Props = {
   triageOnly?: boolean;
   /** 開いている仕分けタブ。`?triage=`が無い（既定のタブを開いている）ときに詳細の戻り先へ引き継ぐ（#476）。 */
   triageTab?: string;
+  /** 業界ニュースの本文欄用。採用／不採用は下の判定バーに出すので、ここでは出さない（#552）。 */
+  hideTriage?: boolean;
 };
 
 /**
@@ -34,7 +36,7 @@ type Props = {
  * 仕分けのボタンは新着記事画面と同じ`TriageActions`で、「週報候補から外す／戻す」という
  * 以前の文言は「採用／不採用」に揃えた（意味は同じで、`weeklyCandidate`を切り替える）。
  */
-export default function ArticleAnalysisActions({ articleId, status, triage, showDetailLink = true, hideActions = false, triageOnly = false, triageTab: currentTab }: Props) {
+export default function ArticleAnalysisActions({ articleId, status, triage, showDetailLink = true, hideActions = false, triageOnly = false, triageTab: currentTab, hideTriage = false }: Props) {
   const router = useRouter();
   const triageTab = useSearchParams().get("triage") ?? currentTab ?? null;
   const [pending, startTransition] = useTransition();
@@ -59,7 +61,7 @@ export default function ArticleAnalysisActions({ articleId, status, triage, show
           {!triageOnly && <button className={`btn ai-run ${status === null ? "primary" : "quiet"}`} type="button" disabled={inFlight || pending} onClick={() => void enqueue()}>
             {status === null ? "AI解析" : "再解析"}
           </button>}
-          <TriageActions articleId={articleId} state={triage} showDetailLink={false} />
+          {!hideTriage && <TriageActions articleId={articleId} state={triage} showDetailLink={false} />}
         </>
       )}
       {showDetailLink && <Link className="btn quiet detail detail-link" href={articleDetailHref(articleId, "inbox", triageTab)}>詳細を見る</Link>}

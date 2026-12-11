@@ -123,10 +123,11 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
     "",
     ...(context
       ? [
-          "## 現在の検索・判定基準（事業ごと）",
+          "## 区分ごとの判定基準（利用者が決めた条件。下の「選び方」と食い違うときはこちらに従う）",
           "",
           ...defs.flatMap((def) => context[def.key] ? businessPolicySection(`${def.label}（${def.key}）`, context[def.key]) : []),
-          "この基準と不採用記事を踏まえて記事を選んでください。収集後は nextPolicies に、区分ごと（business）に次回以降に使う改善済みの検索・判定基準（policy）を簡潔に書いてください。",
+          "この判定基準に合う記事だけを選んでください。不採用記事は同じ傾向を避ける参考にします。",
+          "収集後、不採用記事の傾向から判定基準を直したほうがよい区分があれば、nextPolicies にその区分（business）の直した判定基準の全文（policy）と、何をなぜ変えたか（explanation。利用者向けに日本語で1〜2文）を入れてください。判定基準は利用者が確かめてから登録します。直す必要が無い区分は入れません。直す区分でも、関係しない部分はいまの文面をそのまま残し、言い回しだけの書き換えはしないでください。",
           "",
         ]
       : []),
@@ -137,6 +138,7 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
     "## 選び方",
     "",
     `- 事業ごとに${COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS}件まで、合計${COLLECTION_SEARCH_ARTICLE_LIMIT}件までを目安にします。該当する記事が少ない事業は、無理に埋めず少ない件数のままにしてください。`,
+    ...defs.filter((def) => def.key in COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS).map((def) => `- ${def.label}は${articleLimitFor(def.key)}件までにします。該当が無ければ0件で構いません。`),
     `- 区分（${defs.map((def) => def.label).join("・")}）を別々に検索・選定します。確認する観点は区分ごとに次のとおりです。${defs.map((def) => `${def.label}は${def.scope}`).join("。")}。`,
     "- 各事業で国内検索と英語による海外検索を必ず行い、米国・欧州・アジア／オセアニアの一次情報を確認します。通常ニュースに加え、査読論文・行政調査、特許公報、企業公式・放送局の動画、ログイン不要の公開SNSを毎回確認します。",
     "- 学術は公開日・査読状況・研究地域・主要条件／数値・DOI等の原典を確認します。特許は番号・権利者・優先日・法的状態・示唆を確認し、同じ特許ファミリーは1件へ統合します。FTO・侵害等の法的判断はしません。動画は放送予定と放送後の新情報を統合します。SNSは個人情報・晒し・噂・生成AI捏造を除外し、反応数／複数投稿傾向／現場性／具体的な仕様・運用課題がある公開情報だけを扱います。",
@@ -145,41 +147,9 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
     "- 公式発表・行政・企業のニュースリリースなど一次情報を優先し、その記事の isPrimarySource を true にします。転載・解説記事しか見つからないときは false にし、可能なら元の発表元を publisher・targetCompany に入れてください。",
     "- 同じ発表を報じた複数の記事は1件にまとめ、最も原典に近いものを選びます。",
     "- 語句が一致するだけで、各区分の話題が背景や小道具としてしか出てこない記事（芸能・スポーツ・事件など）は選ばないでください。",
-    ...(defs.some((def) => def.excludeKeywords.length > 0)
-      ? [
-          "- 検索語が別の意味で使われている記事は選びません。たとえば「ポスト」は、野球のポストシーズン・役職や人事のポスト・ポストはがき・SNSの投稿（Xのポスト）ではなく、郵便受けとしてのポストだけを対象にします。",
-          ...defs.filter((def) => def.excludeKeywords.length > 0).map((def) => `- ${def.label}では、タイトルや発表元に次の語を含む記事は選びません: ${def.excludeKeywords.join("、")}`),
-        ]
-      : []),
+    // 区分別の固定ルール（エクステリアの重点・ロッカーの海外事例・AI関連の絞り込み）と除外キーワードは、
+    // #551で判定基準の文章へ移した。ここへ直書きすると、利用者が判定基準を変えても効かない部分が残る。
     "",
-    ...(defs.some((def) => def.key === "EXTERIOR")
-      ? [
-          "## エクステリアの重点（他の基準・調整指示より優先）",
-          "",
-          "- 宅配ボックス・サインポスト・宅配ポスト・機能門柱の商品情報（新商品・仕様・価格など）を中心に紹介します。あわせて、置き配・ドローン配送などの配送の事例も選びます。",
-          "- 同じ名前のIT企業「サインポスト株式会社」の記事（決算・株価・システム開発など）は選びません。",
-          "",
-        ]
-      : []),
-    ...(defs.some((def) => def.key === "LOCKER")
-      ? [
-          "## ロッカーの海外事例の絞り込み（他の基準・調整指示より優先）",
-          "",
-          "- 海外の事例は、新しい要素（新しい機能・形態・使い方・事業モデル）があるものだけを選びます。既存サービスの単なる増設・設置拠点の追加・提携拡大は選びません。該当が無ければ海外は0件で構いません。",
-          "",
-        ]
-      : []),
-    ...(defs.some((def) => def.key === "AI")
-      ? [
-          "## AI関連の絞り込み（他の基準・調整指示より優先）",
-          "",
-          "- Copilot（Microsoft Copilot・Microsoft 365 Copilot・GitHub Copilot等）を中心に扱います。Geminiの記事は採用しません。",
-          `- AI関連は大きな変更点だけを扱い、${articleLimitFor("AI")}件までにします。無理に埋めず、該当が無ければ0件で構いません。`,
-          "- 採用するのは、(1) 主要な新機能・大型アップデート・新プランの追加、(2) 業務でどう活用されているかが具体的に分かる活用事例、のどちらかです。importance が HIGH 相当のものだけを選びます。",
-          "- 次のものは採用しません: 企業の参入・提携・人事・資金調達・買収の話、細かい料金改定、小規模な修正・軽微なアップデート、噂・予想、単なる解説・入門記事。",
-          "",
-        ]
-      : []),
     "## 各記事に付ける内容",
     "",
     "- title・url・sourceName（媒体名）: 検索で実際に開いて確認できた記事のものだけを書きます。**URLを推測で作らない。** 検索サービスのリダイレクトURLではなく、記事そのもののURLを書いてください。",
@@ -269,8 +239,8 @@ export function buildCollectionSearchSchema(businesses: BusinessDef[] = DEFAULT_
         type: "array",
         items: {
           type: "object", additionalProperties: false,
-          required: ["business", "policy"],
-          properties: { business: { type: "string", enum: keys }, policy: { type: "string" } },
+          required: ["business", "policy", "explanation"],
+          properties: { business: { type: "string", enum: keys }, policy: { type: "string" }, explanation: { type: "string" } },
         },
       },
       searchReport: {
@@ -311,9 +281,11 @@ export type CollectedArticle = {
   extractedMetrics: Record<string, string> | null;
 };
 
+/** 日次収集のAIが返す判定基準の修正案（#551。判定基準は上書きせず、確認待ちの案として積む）。 */
+export type NextPolicy = { policy: string; explanation: string | null };
 export type CollectionSearchReport = { checkedRegions: string[]; checkedSources: string[]; checkedThemes: string[] };
 export type CollectionSearchParseResult =
-  | { ok: true; articles: CollectedArticle[]; found: number; dropped: number; nextPolicies: Record<string, string>; searchReport: CollectionSearchReport }
+  | { ok: true; articles: CollectedArticle[]; found: number; dropped: number; nextPolicies: Record<string, NextPolicy>; searchReport: CollectionSearchReport }
   | { ok: false; error: string };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -428,7 +400,8 @@ export function parseCollectionSearchPayload(raw: unknown, businesses: BusinessD
   for (const item of raw.articles) {
     const article = toArticle(item, keys);
     if (!article) continue;
-    // 除外語に当たる記事は、AIが選んでしまっても取り込まない。読めない記事とは区別する
+    // 旧・除外キーワード（#551で判定基準へ移し、検索語の初回の作り直しで空にする。それまでの移行期間だけ効く）に
+    // 当たる記事は、AIが選んでしまっても取り込まない。読めない記事とは区別する
     // （全件が除外語に当たっただけの実行を、出力の形の破損と取り違えて失敗にしない）。
     if (matchExcludeKeyword(businesses.find((def) => def.key === article.business)?.excludeKeywords ?? [], article.title, article.publisher)) {
       keywordExcluded++;
@@ -438,13 +411,13 @@ export function parseCollectionSearchPayload(raw: unknown, businesses: BusinessD
     perBusiness[article.business]++;
     articles.push(article);
   }
-  const nextPolicies: Record<string, string> = {};
+  const nextPolicies: Record<string, NextPolicy> = {};
   if (Array.isArray(raw.nextPolicies)) {
     for (const item of raw.nextPolicies) {
       if (!isRecord(item)) continue;
       const business = oneOf(item.business, keys);
       const policy = optionalString(item.policy, 4000);
-      if (business && policy) nextPolicies[business] = policy;
+      if (business && policy) nextPolicies[business] = { policy, explanation: optionalString(item.explanation, 1000) };
     }
   }
   if (found > 0 && articles.length === 0 && keywordExcluded === 0) return { ok: false, error: "返ってきた記事がどれも読み取れませんでした" };

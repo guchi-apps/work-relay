@@ -41,20 +41,33 @@ function NewsCardSkeleton({ lines = 2 }: { lines?: number }) {
   );
 }
 
+// 業界ニュース（#552の「一覧＋本文」）。左の一覧と右の本文欄の形に寄せる。スマホでは本文欄だけを出す。
 export function DashboardSkeleton() {
   return (
-    <section className="content">
-      <HeaderSkeleton ctaWidth={140} />
-      <Bar width="100%" height={64} className="sk-keypoints" />
-      <Bar width="100%" height={40} className="sk-weeknav" />
-      <div className="sk-filters">
-        <Bar width={180} height={35} />
-        <Bar width={110} height={35} />
-        <Bar width="100%" height={35} />
-        <Bar width={90} height={35} />
+    <section className="content desk-page mode-card">
+      <div className="desk-list">
+        <Bar width={150} height={22} className="sk-title" />
+        <Bar width="100%" height={30} className="sk-weeknav" />
+        <div className="sk-filters">
+          <Bar width={60} height={24} />
+          <Bar width={90} height={24} />
+          <Bar width={80} height={24} />
+        </div>
+        {Array.from({ length: 6 }, (_, index) => (
+          <div key={index} style={{ marginBottom: 18 }}>
+            <Bar width="92%" />
+            <Bar width="58%" height={10} />
+          </div>
+        ))}
       </div>
-      <NewsCardSkeleton />
-      <NewsCardSkeleton />
+      <div className="desk-read">
+        <Bar width={140} height={11} />
+        <Bar width="80%" height={26} className="sk-title" />
+        <div style={{ height: 18 }} />
+        <NewsCardSkeleton lines={3} />
+        <div style={{ height: 12 }} />
+        <NewsCardSkeleton lines={1} />
+      </div>
     </section>
   );
 }

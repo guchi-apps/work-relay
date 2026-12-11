@@ -942,8 +942,8 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
 1件ずつ保持する（主キーは`business`。#206時点はid固定1件のグローバル単一だった）。設定画面では事業ごとに
 基準・最終更新日時のカードを表示し、利用者は事業ごとに不自然な検索結果を文章で指示する。次の収集ジョブは、
 その指示と人が不採用にした直近10件の記事題名（事業ごとに絞り込み）をプロンプトへ渡し、Codexが返す
-`nextPolicyDelivery`・`nextPolicyLocker`をそれぞれの事業の基準として次回用に保存する。利用者が個別の除外語句を
-管理するのではなく、語句では表せない不採用の傾向もAIが基準へ整理する。
+`nextPolicyDelivery`・`nextPolicyLocker`をそれぞれの事業の基準として次回用に保存していた。**#551からは保存せず、
+確認待ちの修正案として積む**（後述「判定基準だけで収集する」）。語句では表せない不採用の傾向もAIが基準へ整理する。
 
 **#206→#211の移行では、既存の1件の基準文を両事業の初期値としてそのまま複製する**
 （`prisma/migrations/20260922130000_collection_search_policy_per_business/migration.sql`）。
@@ -962,19 +962,46 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
 
 - claimでは**記事解析より先に取る**（人が画面で待っているため）。ポーラーの取得間隔（60秒）＋AIの応答時間が
   かかり、AI収集ジョブ（最長13分）を実行中のポーラーはそれが終わるまで取らない
-- 案は判定基準・登録キーワード（`industry_business.feeds`）・除外キーワードの3つを**全件**で返させ、
-  `READY`で止める。画面は数秒おきに状態を読み、出来たら取得時点の値（`base*`）との差分を出す
-  （文章は`src/lib/text-diff.ts`の文字単位の差分、キーワードは追加・削除・変更なし）
-- 「この差分で登録し直す」で即反映する。**取得時点の値といまの値が違えば409（`stale`）で断る**
-  （日次収集の`nextPolicies`による自動見直し・除外キーワードの手編集で前提が変わるため）
+- 案は判定基準の全文だけを返させ（#551より前は登録キーワード・除外キーワードも返させていた）、`READY`で止める。
+  画面は数秒おきに状態を読み、出来たら取得時点の値（`basePolicy`）との文字単位の差分（`src/lib/text-diff.ts`）を出す
+- 「この差分で登録し直す」で即反映する。**取得時点の判定基準といまの値が違えば409（`stale`）で断る**
+  （手入力の保存・別の案の登録で前提が変わるため）
 - 区分ごとに作成中（`QUEUED`・`RUNNING`）は1本だけ（`activeKey`のUNIQUE制約）。新しい依頼は前の`READY`を破棄扱いにする
 - `pendingInstruction`の列と、収集ジョブがそれをプロンプトへ渡す処理は残っているが、画面からは書かなくなった
-- 日次収集が不採用記事から判定基準を自動で見直す動き（`nextPolicies`）はそのまま
+
+### 判定基準だけで収集する（#551）
+
+**利用者が触るのは判定基準（`collection_search_policy`）だけ。** 画面から登録キーワード・除外キーワードを外し、
+AI検索収集・RSS収集・記事解析の採否がすべて判定基準に従うようにした。
+
+| 経路 | 判定基準の使われ方 |
+|---|---|
+| AI検索収集（`collection-search-prompt.ts`） | 区分ごとの判定基準をプロンプトへ渡し、合う記事だけを選ばせる |
+| RSS収集（`runDailyCollection()`） | 検索語（`industry_business.feeds`）を判定基準からAIが作る（下記の`QUERY_REFRESH`） |
+| 記事解析（`analysis-prompt.ts`） | 判定基準をプロンプトへ渡し、合わない記事を`OUT_OF_SCOPE`にする（RSS記事の採否がこれで決まる） |
+
+- **判定基準を変える経路は3つ**: 設定画面の手入力（`PUT /api/collection-search/settings`→`saveManualPolicy()`）、
+  「AIに調整を依頼」の案（`kind: USER_REQUEST`）の登録、日次収集が作った修正案（`kind: AUTO_REVIEW`）の登録
+- **日次収集は判定基準を上書きしない。** AIが返す`nextPolicies: [{business, policy, explanation}]`は
+  `createAutoReviewProposal()`で確認待ちの修正案（`READY`）として積む。次のどれかに当たれば積まない:
+  収集の開始後に判定基準が保存された／いまと同じ文面／作成中・確認待ちの案がある／前回の修正案より後に不採用の記事が増えていない
+- **検索語の作り直し（`kind: QUERY_REFRESH`）は画面に出さない。** 鍵は`<区分>:queries`で、調整案の作成中と互いに塞がない。
+  「最後に反映した作り直しの`basePolicy`がいまの判定基準と同じか」だけで要否を決め（`ensureQueryRefresh()`）、
+  判定基準の登録時と日次収集の開始時（`/api/collection/daily`）に確かめる。積めなかった・失敗した・作成中に判定基準が
+  変わった、といった取りこぼしは次の確認で積み直される。完了時に判定基準が変わっていれば反映せず`DISCARDED`にして積み直す
+- 検索語には`-"語"`（Googleニュースの除外演算子）を含めてよい。収集は区分ごとに新しい順で十数件しか取らないため、
+  判定基準が採用しない記事が検索結果に多く混ざると、該当記事が採用枠から押し出される
+- **区分別の固定ルール（エクステリアの重点・ロッカーの海外事例・AI関連の絞り込み）と除外キーワードは、判定基準の文章へ移した**
+  （マイグレーション`20261211120000_policy_only_collection_551`。`defaultPolicy`と`DEFAULT_BUSINESSES`にも同じ文章）。
+  プロンプトに直書きすると、利用者が判定基準を変えても効かない部分が残るため。AI関連の件数上限（3件）だけはコード側
+  （`COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS`）に残っている
+- **旧・除外キーワードの列（`industry_business.excludeKeywords`）は移行直後は残し、その区分の検索語を初めて作り直して
+  反映したときに空にする。** それまではRSS・AI収集の機械的な除外として効き続ける（移行直後にノイズが採用枠を占めないように）
 
 ### 登録キーワード・対象範囲
 
-RSS収集（`runDailyCollection()`）が使う検索クエリは`industry_business.feeds`（`{name, query, lang}`の配列）にあり、
-#508からは調整案を登録し直すことで増減できる（上限10件・`src/lib/business-defs.ts`の`normalizeFeeds()`）。
+RSS収集（`runDailyCollection()`）が使う検索クエリは`industry_business.feeds`（`{name, query, lang}`の配列。上限10件・
+`src/lib/business-defs.ts`の`normalizeFeeds()`）にあり、#551からは判定基準からAIが作り直す（画面には出さない）。
 収集ジョブ・記事解析が共通で使う「対象範囲」（`industry_business.scope`）は画面からは変えられない。
 
 ## 英語記事の日本語要約（#394）
@@ -1038,6 +1065,8 @@ iOSアプリはWKWebViewなのでWeb Pushが動かない。同じ`notifyNewArtic
 - **橋渡しはWKWebViewの`workrelayPush`**（`ios/WorkRelay/PushBridge.swift`と`src/lib/native-push.ts`）。アプリは
   許可・端末トークン・バッジ・通知のタップだけを持ち、**サーバーへの登録はログインCookieを持つWeb側が行う**
 - 切り替えは設定画面。`PushToggle`がアプリ内（橋渡しがある）なら`NativePushToggle`を出す
+- アプリ側がオンで端末トークンを取れないときは、トークン無しの`on`を返し、画面は「登録できていない」と出す。
+  オフはサーバーの登録解除に失敗しても、アプリ側の受信を止めて完了させる（#548）
 - バッジは通知の受信のほか、アプリで画面を開いた・戻った・離れたときと、仕分けの保存後に
   `GET /api/notifications/badge`の値へ合わせる。**仕分ける画面を足したら`syncNativeBadge()`を呼ぶ**
 - 端末は`ApnsDevice`（`apns_devices`）。TestFlightは`production`、Xcodeから入れたビルドは`sandbox`で、
@@ -1120,15 +1149,15 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 - 読み出しは`src/lib/businesses.ts`の`getBusinesses()`。型と純粋な関数（検証・ラベル・並び順）は
   Prismaに触れない`src/lib/business-defs.ts`に分け、`node --test`・ブラウザ側のメール組み立てからも使う。
   初期値`DEFAULT_BUSINESSES`はマイグレーションの投入値と揃える（作成は`20261101120000_industry_business_master`、
-  最新の収集条件は`20261210120000_industry_business_focus_532`）
+  最新の収集条件は`20261211120000_policy_only_collection_551`）
 - **収集条件を変えるときは`defaultPolicy`だけでは本番に効かない**（#532）。判定基準は区分ごとに`collection_search_policy`へ
-  保存済みで、収集のたびにAIが書き換える。必ず効かせたい条件は収集（`collection-search-prompt.ts`）と解析
-  （`analysis-prompt.ts`）の固定ルールに書く。RSSの記事は検索語で登録されたあとAI解析で対象外になり、週報候補から外れる
+  保存済みなので、設定画面で判定基準を直す（#551からは手入力できる）。プロンプトへ区分別の固定ルールを直書きしない
+  （利用者が変えられない条件になる。#551で判定基準の文章へ移した）
 - 区分を足すには`industry_business`へ行を足す（検索クエリ・対象範囲・判定基準もその行に入る）。
   色は`teal`/`orange`/`violet`のいずれか（CSSは`globals.css`）
 - 旧`DELIVERY`はマイグレーションで`EXTERIOR`へ移した。AIDE（`/api/internal/weekly-report`）と
   iOS共有（`/api/articles/shared`）が`EXTERIOR`を送るようになったため、旧値の読み替えは外した（#364）。旧`DELIVERY`・`?business=delivery`は不正値として扱う
-- 収集ジョブの出力は区分名をキーにできないため、次回の判定基準は`nextPolicies: [{business, policy}]`の配列で受ける
+- 収集ジョブの出力は区分名をキーにできないため、判定基準の修正案は`nextPolicies: [{business, policy, explanation}]`の配列で受ける
 
 ## 社用メールの送信履歴（#492）
 

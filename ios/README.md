@@ -28,6 +28,10 @@ Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残�
 キーが無いとiOSはその操作の瞬間にアプリを強制終了する（PWA・Safariでは起きないので気付きにくい）。
 カメラのキーは`ios/scripts/check-consistency.mjs`（`pnpm test`）が照合する。
 
+**ステータスバーの帯の色（`Assets.xcassets/HeaderBand.colorset`）はアプリ側が持つ**（#550）。Webのヘッダーの背景
+（`src/app/globals.css`の`--paper`）をライト・ダークのどちらか変えたら、同じ値へ直してTestFlightのビルドを上げる。
+食い違いは同じ照合が落とす。
+
 ## 手作業（人の認証・判断が要るもの）
 
 実装とは別に、次は本人が行います（初回だけ）。
