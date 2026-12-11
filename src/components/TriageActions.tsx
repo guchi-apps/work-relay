@@ -12,6 +12,11 @@ type Props = {
   state: TriageState;
   /** 記事詳細画面では「詳細」を出さない。 */
   showDetailLink?: boolean;
+  /**
+   * 保存できたあとに呼ぶ（#552）。業界ニュースの本文欄はこれで次の記事へ進む。
+   * 渡したときは画面の再読み込み（`router.refresh()`）を呼び出し側に任せる。
+   */
+  onDecided?: (decision: TriageDecision) => void;
 };
 
 /**
@@ -26,7 +31,7 @@ type Props = {
  * （記事詳細画面の「メモ」欄と共用）に保存され、収集ジョブが次回の検索・判定基準を自動修正する際の
  * 参考にする（`src/lib/collection-search.ts`）。
  */
-export default function TriageActions({ articleId, state, showDetailLink = true }: Props) {
+export default function TriageActions({ articleId, state, showDetailLink = true, onDecided }: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState(false);
@@ -43,6 +48,10 @@ export default function TriageActions({ articleId, state, showDetailLink = true 
         setOpenFor(null);
         setReason("");
         void syncNativeBadge();
+        if (onDecided) {
+          onDecided(decision);
+          return;
+        }
       } else {
         setError("保存できませんでした。しばらくしてからもう一度お試しください。");
       }
