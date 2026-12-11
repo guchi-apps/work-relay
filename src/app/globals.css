@@ -224,6 +224,10 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .codex-strip .sep{background:#34404f}
   a.codex-strip:hover{background:#222e3c}a.codex-strip:focus-visible{outline-color:var(--accent)}
   .ai-strip{background:#172238}
+  .ai-strip .sep{background:#2c3e57}
+  .ai-strip button{background:#1f3352;border-color:#3a5578;color:#e1e8f0}
+  .ai-strip button.primary{background:var(--teal);border-color:var(--teal);color:#fff}
+  .update-banner button:hover{background:#3479d4}
   .ai-strip .who,.ai-strip .stat.done,.today-strip .st.hl b{color:var(--teal-deep)}
   .wordmark.dark .relay,.share-favicon{color:var(--accent)}
   .relay-l path:first-child{stroke:var(--accent)}.relay-l path:last-child{fill:var(--accent)}
@@ -234,7 +238,7 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .success-banner.error,.share-received.error{border-color:#5a3a28}
   .chip.lang,.chip.collected{background:#1b2c45;color:#9db8ea}
   .chip.kind{background:#232a42;color:#a9b6e0}
-  .by.ai{background:#1b2f3a;color:#9cc4d8}.by.human{background:#2b2442;color:#c1b0ec}
+  .by.ai{background:#1b2f3a;color:#9cc4d8}.by.human{background:#2a2c3a;color:#c6c3e6}
   .mail-frame{background:var(--chip)}
   .mail-implication{border-left-color:#2f5a8f}
   .ai-hint code{background:rgba(236,193,120,.16)}
