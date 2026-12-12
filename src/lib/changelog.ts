@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.10.1",
+    date: "2026-12-12",
+    changes: [
+      "判定基準の調整案を報告するときの内部処理を安定させ、確認と案の更新が途中で食い違いにくくなりました。",
+    ],
+  },
+  {
     version: "2.10.0",
     date: "2026-12-12",
     changes: [
