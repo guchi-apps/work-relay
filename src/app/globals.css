@@ -330,15 +330,17 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
 .desk-article .ai-block{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:0 0 12px}
 .desk-article .news-foot{margin:4px 0 8px}
 .desk-swipe-hint{display:none}
-.desk-decide{position:sticky;bottom:0;margin-top:auto;padding:14px 0 18px;background:var(--paper);border-top:1px solid var(--line);display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+.desk-decide{position:sticky;bottom:0;z-index:2;margin-top:auto;padding:12px 0;background:var(--paper);border-top:1px solid var(--line);display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
 .desk-decide .tri-actions{margin-left:0;flex:0 1 auto}
+.desk-decide .tri-split.reject{order:-1}
 .desk-decide .tri-split .btn:first-child{font-size:13.5px;padding:10px 22px;border-radius:10px 0 0 10px}
 .desk-decide .tri-split .btn.tri-more{padding:10px 10px;border-radius:0 10px 10px 0}
 .desk-keys{font-size:11px;color:var(--muted)}
 .desk-decide kbd{font:600 10.5px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--chip);border:1px solid var(--line);border-radius:4px;padding:0 5px;margin:0 4px;color:var(--ink)}
-.desk-step{margin-left:auto;display:flex;gap:14px;font-size:12px;align-items:center}
-.desk-step a{color:var(--accent);text-decoration:none}
-.desk-step a:hover{text-decoration:underline}
+.desk-step{flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;font-size:13px}
+.desk-step>*{display:flex;align-items:center;justify-content:center;min-height:44px;padding:4px;border:1px solid var(--line);border-radius:9px;background:var(--surface);text-align:center}
+.desk-step a{color:var(--accent);text-decoration:none;font-weight:600}
+.desk-step a:hover{background:var(--sel);text-decoration:underline}
 .desk-step .off{color:var(--faint)}
 .desk-empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:28px;text-align:center;color:var(--muted);font-size:13px}
 @media(min-width:768px) and (max-width:1279px){.content.desk-page{grid-template-columns:330px minmax(0,1fr)}.desk-keys{display:none}}
@@ -351,26 +353,28 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .desk-read{padding:12px 14px 0;min-height:calc(100dvh - 56px)}
   .desk-back{display:inline-flex;align-items:center;gap:2px;color:var(--accent);text-decoration:none;font-weight:700}
   .desk-progress{margin-bottom:10px}
-  .desk-card-body{background:var(--surface);border-radius:20px;padding:18px 16px;box-shadow:0 10px 30px -14px rgba(40,40,110,.3)}
-  .desk-card-body.swipe-adopt{box-shadow:0 0 0 3px var(--fill-adopt)}
-  .desk-card-body.swipe-reject{box-shadow:0 0 0 3px var(--fill-reject)}
+  .desk-swipe-area{overflow:clip;margin:0 -14px;padding:0 14px 12px}
+  .desk-card-body{background:var(--surface);border-radius:20px;padding:18px 16px;box-shadow:0 10px 30px -14px rgba(40,40,110,.3);touch-action:pan-y pinch-zoom;transform:translateX(var(--desk-swipe-x,0px)) rotate(var(--desk-swipe-angle,0deg))}
+  .desk-swipe-area[data-swipe="adopt"] .desk-card-body{box-shadow:0 0 0 3px var(--fill-adopt)}
+  .desk-swipe-area[data-swipe="reject"] .desk-card-body{box-shadow:0 0 0 3px var(--fill-reject)}
   .desk-article h2{font-size:18px;margin:6px 0 12px}
   .desk-meta .desk-imp{margin-left:0}
   .desk-box{background:var(--paper);border:0;padding:11px 13px;margin-bottom:10px}
   .desk-box p{font-size:13.5px}
   .desk-article .same-topic,.desk-article .ai-block{background:var(--paper);border:0}
-  .desk-swipe-hint{display:block;font-size:11px;color:var(--muted);text-align:center;margin:10px 0 0}
-  .desk-decide{border-top:0;padding:12px 0 calc(14px + env(safe-area-inset-bottom))}
-  .desk-decide .tri-actions{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0}
-  .desk-decide .tri-split.reject{order:-1}
+  .desk-swipe-hint{position:sticky;top:56px;z-index:1;display:flex;justify-content:space-between;gap:8px;padding:4px 0 10px;background:var(--paper);font-size:14px;font-weight:700}
+  .desk-swipe-hint span{background:var(--surface);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:5px 12px}
+  .desk-swipe-area[data-swipe="reject"] .desk-swipe-hint .reject{background:var(--fill-reject-on);border-color:var(--fill-reject);color:#fff}
+  .desk-swipe-area[data-swipe="adopt"] .desk-swipe-hint .adopt{background:var(--fill-adopt-on);border-color:var(--fill-adopt);color:#fff}
+  .desk-decide{margin-inline:-14px;padding:10px 14px}
+  .desk-decide .tri-actions{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:0}
   .desk-decide .tri-split{display:flex}
   .desk-decide .tri-split .btn:first-child{flex:1;padding:14px 0;font-size:15px;border-radius:14px 0 0 14px}
   .desk-decide .tri-split .btn.tri-more{flex:0 0 40px;border-radius:0 14px 14px 0}
   .desk-decide .tri-reason,.desk-decide .ai-error{grid-column:1/-1}
   .desk-keys,.desk-step kbd{display:none}
-  .desk-step{margin-left:0;width:100%;justify-content:space-between}
 }
-@media(prefers-reduced-motion:reduce){.desk-card-body,.desk-bar b{transition:none}}
+@media(prefers-reduced-motion:reduce){.desk-card-body,.desk-bar b{transition:none}.desk-card-body{transform:none}}
 
 /* スマホ（767px以下）の下部メニュー（#561）。画面下に浮かぶ丸いリキッドグラス風のバーで、背後の記事が
    ぼけて透ける。PC・iPadでは出さない（サイドバーがある）。blur非対応の環境では不透明にする。
@@ -389,7 +393,7 @@ a.codex-strip{text-decoration:none;transition:background .15s}a.codex-strip:hove
   .content{padding-bottom:calc(36px + var(--dock-h))}
   .content.desk-page{padding-bottom:0}
   .desk-read,.desk-list{padding-bottom:var(--dock-h)}
-  .desk-decide{bottom:var(--dock-h);padding-bottom:14px}
+  .desk-decide{bottom:var(--dock-h);max-height:calc(100dvh - 56px - var(--dock-h));overflow-y:auto}
   .update-banner{bottom:calc(var(--dock-h) + 4px)}
 }
 @media(max-width:767px) and (prefers-color-scheme:dark){
