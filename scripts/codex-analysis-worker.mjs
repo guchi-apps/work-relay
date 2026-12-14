@@ -32,7 +32,7 @@ import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createDailyTrigger } from "./collection-schedule.mjs";
+import { DAILY_COLLECTION_TIMEOUT_MS, createDailyTrigger, postAndWait } from "./collection-schedule.mjs";
 import { createLlmClient } from "./llm/client.mjs";
 
 /** このスクリプトから見たリポジトリ（VPSでは配布先ディレクトリ）の直下。 */
@@ -160,14 +160,12 @@ async function tick(codexVersion) {
 
 /** 今日の分がまだなら日次収集を実行させる。済んでいるかの判定はアプリ側が持つ（`onlyIfDue`）。 */
 async function requestDailyCollection() {
-  const response = await fetch(`${BASE_URL}/api/collection/daily?onlyIfDue=1`, {
-    method: "POST",
+  const response = await postAndWait(`${BASE_URL}/api/collection/daily?onlyIfDue=1`, {
     headers: { authorization: `Bearer ${COLLECTION_SECRET}` },
-    // RSSを順に取りに行くため、ジョブの取得・報告より長く待つ。
-    signal: AbortSignal.timeout(300_000),
+    timeoutMs: DAILY_COLLECTION_TIMEOUT_MS,
   });
-  if (!response.ok) throw new Error(`/api/collection/daily が ${response.status} を返しました`);
-  const result = await response.json();
+  if (response.status < 200 || response.status >= 300) throw new Error(`/api/collection/daily が ${response.status} を返しました`);
+  const result = JSON.parse(response.body);
   log(`日次収集: ${result.skipped ? "今日の分は実行済みです" : "実行しました"}（status=${result.status ?? "?"}）`);
 }
 
