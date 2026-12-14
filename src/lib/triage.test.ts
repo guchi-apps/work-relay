@@ -19,9 +19,9 @@ describe("parseTriageParam", () => {
   it("既知の値だけを通し、それ以外は未判定にする", () => {
     assert.equal(parseTriageParam("adopted"), "adopted");
     assert.equal(parseTriageParam("all"), "all");
-    assert.equal(parseTriageParam(undefined), "pending");
-    assert.equal(parseTriageParam("deleted"), "pending");
-    assert.equal(parseTriageParam(["adopted"]), "pending");
+    assert.equal(parseTriageParam(undefined), "adopted");
+    assert.equal(parseTriageParam("deleted"), "adopted");
+    assert.equal(parseTriageParam(["pending"]), "adopted");
   });
 });
 

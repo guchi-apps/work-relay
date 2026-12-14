@@ -3,7 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { hasCollectionCronSecret } from "@/lib/internal-auth";
 import { notifyNewCandidates } from "@/lib/aide-bot-notice";
 import { notifyNewArticlesPush } from "@/lib/push-notice";
-import { runDailyCollection } from "@/lib/collection";
+import { findTodaysDailyRun, runDailyCollection } from "@/lib/collection";
 import { enqueueCollectionSearch } from "@/lib/collection-search";
 import { ensureAllQueryRefreshes } from "@/lib/collection-policy-proposal";
 import { getRequestOrigin } from "@/lib/request-origin";
@@ -14,6 +14,12 @@ export async function POST(request: Request) {
   const fromCron = hasCollectionCronSecret(request);
   const authenticated = fromCron || (await getCurrentUser()).status === "authenticated";
   if (!authenticated) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  // 定期実行（VPSのポーラーと、予備のGitHub Actions）は`onlyIfDue=1`を付けて呼び、朝6時（JST）以降の
+  // 収集が済んでいれば何もしない（#583）。予備の側が異常を通知できるよう、済んだランの結果を返す。
+  if (fromCron && new URL(request.url).searchParams.get("onlyIfDue") === "1") {
+    const done = await findTodaysDailyRun();
+    if (done) return NextResponse.json({ skipped: true, runId: done.id, status: done.status, fetchedCount: done.fetchedCount });
+  }
   // RSSの収集に加えて、Codex（Web検索）による収集ジョブを積む。実行はVPS上のポーラーが後から行い、
   // ここでは待たない。RSSの収集が例外で落ちてもジョブは積まれるよう、先に積む。積めなくても
   // RSSの収集結果は成功のまま返す（原因はサーバーログへ）。

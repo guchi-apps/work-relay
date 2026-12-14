@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { latestScheduledAt } from "../../scripts/collection-schedule.mjs";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { enqueueMissingSummaryAnalyses } from "@/lib/article-analysis";
@@ -455,6 +456,19 @@ export async function importWeeklyReport(input: WeeklyReportInput): Promise<Week
 }
 
 // --- 自動収集（Google News RSS、日次） ---------------------------------------------------
+
+/**
+ * 直近の朝6時（JST）以降に終わった日次収集。失敗だけなら無いものとして扱い、再実行できるようにする。
+ * AIDE・AI検索の取り込み（`importWeeklyReport()`）も同じ表に記録するが、必ず`supplementalFrom`を
+ * 持つので、`null`で日次収集だけに絞れる。
+ */
+export async function findTodaysDailyRun(now = new Date()) {
+  return prisma.collectionRun.findFirst({
+    where: { startedAt: { gte: latestScheduledAt(now) }, supplementalFrom: null, status: { in: ["SUCCEEDED", "PARTIAL"] } },
+    orderBy: { startedAt: "desc" },
+    select: { id: true, status: true, fetchedCount: true },
+  });
+}
 
 function classify(title: string, business: BusinessDef): Pick<Candidate, "informationType" | "importance" | "keywords" | "tags"> {
   const text = title.toLowerCase(); const tags = [business.label];
