@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.11.1",
+    date: "2026-12-15",
+    changes: [
+      "日次の自動収集が、毎朝6時（日本時間）に確実に実行されるようになりました。",
+    ],
+  },
+  {
     version: "2.11.0",
     date: "2026-12-15",
     changes: [
