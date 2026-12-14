@@ -6,6 +6,7 @@ import ArticleAnalysisActions from "@/components/ArticleAnalysisActions";
 import AutoAnalyzeOnOpen from "@/components/AutoAnalyzeOnOpen";
 import ArticleMailButton from "@/components/ArticleMailButton";
 import HeaderUserMenu from "@/components/HeaderUserMenu";
+import SameTopic from "@/components/SameTopic";
 import { ACTIVE_PROVIDER, authModeLabel } from "../../../../../../scripts/llm/catalog.mjs";
 import { ANALYSIS_STATUS_CLASS, ANALYSIS_STATUS_LABELS, FAILURE_KIND_LABELS, formatConfidence, formatElapsed, IMPORTANCE_LABELS, relevanceLabel, toDuplicates, toRelatedFindings } from "@/lib/analysis-display";
 import { articleBackLink, parseArticleOrigin, shouldAutoAnalyze } from "@/lib/article-back-link";
@@ -149,6 +150,8 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
             </div>
           </>}
         </section>
+
+        <SameTopic item={article} />
 
         <section className="panel">
           <div className="panel-head"><h2>解析履歴</h2><span className="conf">{article.analysisJobs.length}件</span></div>

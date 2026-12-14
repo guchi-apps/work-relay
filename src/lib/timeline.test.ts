@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cardBadge, dayHeading, defaultTriageTab, followUpCutoff, followUpLabel, formatDayWithWeekday, groupByCollectedDay, isStaleArticle, jstDayKey, jstDayStart, parsePeriodParam, periodParam, sumRunCounts } from "./timeline.ts";
+import { cardBadge, dayHeading, followUpCutoff, followUpLabel, formatDayWithWeekday, groupByCollectedDay, isStaleArticle, jstDayKey, jstDayStart, parsePeriodParam, periodParam, sumRunCounts } from "./timeline.ts";
 
 const jst = (value: string) => new Date(`${value}+09:00`);
 
@@ -66,13 +66,6 @@ describe("isStaleArticle", () => {
     assert.equal(isStaleArticle({ collectedAt: jst("2026-11-18T05:00:00"), publishedAt: jst("2026-11-15T06:00:00"), occurredAt: null }), false);
     assert.equal(isStaleArticle({ collectedAt: jst("2026-11-18T05:00:00"), publishedAt: null, occurredAt: jst("2026-11-01T00:00:00") }), true);
     assert.equal(isStaleArticle({ collectedAt: jst("2026-11-18T05:00:00"), publishedAt: null, occurredAt: null }), false);
-  });
-});
-
-describe("defaultTriageTab", () => {
-  it("未判定があれば未判定、無ければ採用を開く", () => {
-    assert.equal(defaultTriageTab(3), "pending");
-    assert.equal(defaultTriageTab(0), "adopted");
   });
 });
 
