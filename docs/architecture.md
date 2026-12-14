@@ -187,6 +187,12 @@ sudo -n mysql -e "CREATE DATABASE IF NOT EXISTS app_research_desk_dev CHARACTER 
 作った等）場合、この手順でのDB確認は詰む。手作業モードへの切り替えを頼むか、確認方法を
 DBに依存しない形（コードレビュー・curlでの入力検証確認）に切り替える。
 
+**sudoもDBユーザーの作成も要らない方法（#576で確認）**: 作業用ディレクトリに自分用のDBを立てる。
+`mysqld --no-defaults --initialize-insecure --datadir=<dir>`のあと、`--port`・`--socket`・
+`--bind-address=127.0.0.1`・`--mysqlx=OFF`を付けて起動すると、rootを空パスワードで使える。サブPCの
+`mysqld`はMySQL 8で`prisma migrate deploy`が途中で失敗するため、スキーマは`prisma db push`で作る。
+確認が終わったら起動したプロセスを止める。
+
 ダミーの`DATABASE_URL`のままでも`requireInternalApiKey()`・入力検証までは到達できるため、
 **バリデーションの単体的な挙動はcurlだけで確認できる**。Prismaを呼ぶ画面（`/dashboard`・
 `/dashboard/inbox`）は`PrismaClientInitializationError`が`loading.tsx`のSuspense境界内で
@@ -210,9 +216,13 @@ DBに依存しない形（コードレビュー・curlでの入力検証確認�
   （`src/lib/timeline.ts`の`groupByCollectedDay()`）。公開日だけで並べると、取り込みが遅れた記事が
   下に埋もれて「今日何が来たか」が見えなくなるため、日付区切りは取り込んだ日にした。取り込んだ時点で
   公開から3日以上たっていた記事は、公開日を橙色で示す（`isStaleArticle()`）
-- **仕分けのタブ（未判定・採用・すべて・不採用）をこの画面が持つ。** `?triage=`が無いときは、未判定が
-  あれば未判定、無ければ採用を開く（`defaultTriageTab()`）。未判定タブのカードは採用／不採用と詳細だけ
-  （`triageOnly`）、それ以外のタブはAI解析・メールで送るも出す
+- **基本は採用記事を表示し、仕分けのタブは持たない（#576）。** `?triage=`が無いときは常に採用。
+  未判定が残っているときだけ「未判定の記事 N件を判定する」ボタンを出す。すべて・不採用は「絞り込み」の
+  「表示」から選ぶ（不採用にした記事を戻せるように残している）
+- **スマホ（767px以下）で判定カードを使うのは未判定だけ（#576）。** `?triage=pending`はカードから始まり、
+  左上の「一覧」で未判定の一覧（`view=list`）へ移る。それ以外の一覧で記事を押すと、記事詳細へ直接移る
+  （`DeskRow`。画面幅はサーバーで分からないため押した時点で判定する）。PC・iPadは左に一覧、右に本文の
+  2ペインのまま
 - **期間（`?period=`）は既定が「直近30日（取り込んだ日）」**。`w0`〜`w-8`を選ぶと、従来どおり公開日の
   週（`weekCondition()`）で引く（週報メールを作るとき用）。週送りスワイプ（`SwipeWeekNav`）と
   カレンダーピッカー（`WeekCalendarPicker`）はやめた。1画面は`TIMELINE_LIMIT`（200）件まで

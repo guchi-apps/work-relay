@@ -9,7 +9,6 @@
  * DB・Prismaに触れない純粋な関数だけを置き、`node --test`で直接読めるようにしてある。
  */
 import { DAY_MS, jstParts, OLDEST_WEEK_OFFSET } from "./jst-week.ts";
-import type { TriageParam } from "./triage.ts";
 
 const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"] as const;
@@ -99,14 +98,6 @@ export function groupByCollectedDay<T extends TimelineFields>(items: readonly T[
     day.items.sort((a, b) => displayDate(b).getTime() - displayDate(a).getTime() || b.collectedAt.getTime() - a.collectedAt.getTime());
   }
   return sorted;
-}
-
-/**
- * `?triage=`が無いときに開くタブ。未判定が残っていれば「未判定」、無ければ「採用」。
- * 新着記事画面を統合したため、仕分け待ちがあればまずそれを見せ、片付いていれば採用した記事を読む画面にする。
- */
-export function defaultTriageTab(pendingCount: number): TriageParam {
-  return pendingCount > 0 ? "pending" : "adopted";
 }
 
 /** 続報として元記事を探す範囲（取り込んでからの日数）。 */
