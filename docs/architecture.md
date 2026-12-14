@@ -187,6 +187,12 @@ sudo -n mysql -e "CREATE DATABASE IF NOT EXISTS app_research_desk_dev CHARACTER 
 作った等）場合、この手順でのDB確認は詰む。手作業モードへの切り替えを頼むか、確認方法を
 DBに依存しない形（コードレビュー・curlでの入力検証確認）に切り替える。
 
+**sudoもDBユーザーの作成も要らない方法（#576で確認）**: 作業用ディレクトリに自分用のDBを立てる。
+`mysqld --no-defaults --initialize-insecure --datadir=<dir>`のあと、`--port`・`--socket`・
+`--bind-address=127.0.0.1`・`--mysqlx=OFF`を付けて起動すると、rootを空パスワードで使える。サブPCの
+`mysqld`はMySQL 8で`prisma migrate deploy`が途中で失敗するため、スキーマは`prisma db push`で作る。
+確認が終わったら起動したプロセスを止める。
+
 ダミーの`DATABASE_URL`のままでも`requireInternalApiKey()`・入力検証までは到達できるため、
 **バリデーションの単体的な挙動はcurlだけで確認できる**。Prismaを呼ぶ画面（`/dashboard`・
 `/dashboard/inbox`）は`PrismaClientInitializationError`が`loading.tsx`のSuspense境界内で
