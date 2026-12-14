@@ -62,10 +62,20 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
       <div>
         <p className="eyebrow">ARTICLE</p>
         <h1>{article.title}</h1>
-        <p className="lead">{formatDate(article.publishedAt ?? article.occurredAt ?? article.collectedAt)}　·　{article.sourceName}　·　{article.isPrimarySource ? "一次情報" : "関連記事"}　·　<a href={article.originalUrl} target="_blank" rel="noreferrer">元記事 <ExternalLink className="ic" aria-hidden="true" /></a></p>
+        <p className="lead">{formatDate(article.publishedAt ?? article.occurredAt ?? article.collectedAt)}　·　{article.sourceName}　·　{article.isPrimarySource ? "一次情報" : "関連記事"}</p>
       </div>
       <div className="top-actions"><ArticleMailButton article={toNewsMailArticleDto(article)} businesses={businesses} defaultOpen={openMail} /><HeaderUserMenu /></div>
     </header>
+
+    {/* 説明行（`.lead`）はスマホ幅で隠れるため、元記事へのリンクは独立した欄に置く（#575）。 */}
+    <section className="source-ref" aria-label="参照元の記事">
+      <div className="source-ref-body">
+        <p>参照元の記事</p>
+        <strong>{article.sourceName}</strong>
+        <a href={article.originalUrl} target="_blank" rel="noreferrer">{article.originalUrl}</a>
+      </div>
+      <a className="source-ref-open" href={article.originalUrl} target="_blank" rel="noreferrer">元記事を開く <ExternalLink className="ic" aria-hidden="true" /></a>
+    </section>
 
     <div className="detail-grid">
       <div className="detail-main">
@@ -83,7 +93,7 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
             <span className={`chip ${status ? ANALYSIS_STATUS_CLASS[status] : "queued"}`}>{status ? ANALYSIS_STATUS_LABELS[status] : "未解析"}</span>
           </div>
 
-          {!decided && actions}
+          {!decided && <div className="detail-actions">{actions}</div>}
 
           {job && (status === "FAILED" || status === "AUTH_REQUIRED") && <p className={`ai-hint ${status === "FAILED" ? "fail" : ""}`}>
             {job.failureKind ? FAILURE_KIND_LABELS[job.failureKind] : "解析に失敗しました"}
@@ -166,7 +176,7 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
       </div>
 
       <aside className="detail-side">
-        {decided && <section className="side-panel">{actions}</section>}
+        {decided && <section className="side-panel detail-actions">{actions}</section>}
         <details className="side-panel accordion">
           <summary><h2>人による確定</h2></summary>
           <AnalysisReviewForm articleId={article.id} businesses={businesses} relevance={currentRelevance} importance={article.importance} weeklyCandidate={article.weeklyCandidate} note={article.reviewNote} />
