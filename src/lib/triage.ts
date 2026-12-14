@@ -40,12 +40,13 @@ export function getTriageState(fields: TriageFields): TriageState {
   return fields.weeklyCandidate ? "adopted" : "rejected";
 }
 
-/** 新着記事画面のタブ（`?triage=`）。`pending`は`ai_rejected`も含む「人がまだ判断していない記事」。 */
+/** 業界ニュースの表示（`?triage=`）。`pending`は`ai_rejected`も含む「人がまだ判断していない記事」。 */
 export type TriageParam = "pending" | "adopted" | "rejected" | "all";
 export const TRIAGE_PARAMS: readonly TriageParam[] = ["pending", "adopted", "rejected", "all"];
 
+/** `?triage=`が無い・不正なときは採用（#576）。既定値はここ1か所で決め、画面側で別の値へ倒さない（#581）。 */
 export function parseTriageParam(value: string | string[] | undefined): TriageParam {
-  return typeof value === "string" && (TRIAGE_PARAMS as readonly string[]).includes(value) ? (value as TriageParam) : "pending";
+  return typeof value === "string" && (TRIAGE_PARAMS as readonly string[]).includes(value) ? (value as TriageParam) : "adopted";
 }
 
 // --- まとめて仕分けるAPIの入力 ------------------------------------------------------------

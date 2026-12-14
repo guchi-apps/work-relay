@@ -14,7 +14,7 @@ import { getAnalysisOverview } from "@/lib/article-analysis";
 import { pickDisplaySummary, summaryPlaceholder } from "@/lib/display-summary";
 import { countTriage, formatDateTime, formatWeekLabel, getLastCollectedAt, getTodayCollection, getWeekRange, listTimeline, OLDEST_WEEK_OFFSET, toStringArray, type BusinessParam, type ImportanceParam, type TimelineItem, type TodayCollection } from "@/lib/industry-information";
 import { cardBadge, dayHeading, displayDate, followUpLabel, formatDayWithWeekday, groupByCollectedDay, isStaleArticle, parsePeriodParam, periodParam, RECENT_PERIOD_DAYS, TIMELINE_LIMIT, type TimelinePeriod } from "@/lib/timeline";
-import { getTriageState, TRIAGE_PARAMS, type TriageParam } from "@/lib/triage";
+import { getTriageState, parseTriageParam, type TriageParam } from "@/lib/triage";
 import { deskPosition, parseSelectedParam } from "@/lib/triage-desk";
 
 // 業界ニュース（#476のタイムラインを、#552で「一覧＋本文」の2ペインへ作り替えた。案B トリアージ・デスク）。
@@ -116,7 +116,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const now = new Date();
   const [businessesRaw, counts, today, lastCollectedAt, overview] = await Promise.all([getBusinesses(), countTriage(), getTodayCollection(now), getLastCollectedAt(), getAnalysisOverview()]);
   const businesses = sortBusinesses(businessesRaw);
-  const triage: TriageParam = typeof params.triage === "string" && (TRIAGE_PARAMS as readonly string[]).includes(params.triage) ? (params.triage as TriageParam) : "adopted";
+  const triage = parseTriageParam(params.triage);
   const query: Query = {
     triage,
     business: parseBusinessParam(businesses, params.business),
