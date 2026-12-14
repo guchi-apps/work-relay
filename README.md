@@ -29,9 +29,12 @@ pnpm dev
 
 ### 日次収集
 
-毎日20:00（Asia/Tokyo）に、`.github/workflows/collection-daily.yml` のcronが次を実行する
-（#33・#43。元は毎週日曜18:00の週次収集だったが、日次差分で週内の件数を維持する仕様に変えた）。
-手動で流したいときはGitHubのActions画面から `Daily Collection` を `Run workflow` する。
+毎日6:00（Asia/Tokyo）に、VPSのポーラー（`scripts/codex-analysis-worker.mjs`）が次を実行する
+（#33・#43・#583。元は毎週日曜18:00の週次収集だったが、日次差分で週内の件数を維持する仕様に変えた）。
+定期実行は `?onlyIfDue=1` を付け、6:00以降の収集が済んでいれば何もしない。
+`.github/workflows/collection-daily.yml`（6:30指定。GitHubの都合で数時間遅れることがある）は
+予備の起動と異常通知を受け持つ。手動で流したいときはGitHubのActions画面から `Daily Collection` を
+`Run workflow` する。
 
 ```bash
 curl -X POST https://research-desk.gucchii.com/api/collection/daily \

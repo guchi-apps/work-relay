@@ -77,6 +77,8 @@ process.stdin.on("end", () => {
       CODEX_MODEL: "gpt-6-luna",
       RESEARCH_DESK_URL: `http://127.0.0.1:${port}`,
       ANALYSIS_WORKER_SECRET: "s",
+      // 手元の`.env`の値を拾って日次収集を起こさないように空にする。
+      COLLECTION_CRON_SECRET: "",
       ANALYSIS_POLL_INTERVAL_SECONDS: "1",
     },
     stdio: "ignore",

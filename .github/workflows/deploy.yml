@@ -176,6 +176,7 @@ jobs:
             deploy \
             scripts/codex-analysis-worker.mjs \
             scripts/codex-model-diagnosis.mjs \
+            scripts/collection-schedule.mjs \
             scripts/llm \
             next.config.mjs
 

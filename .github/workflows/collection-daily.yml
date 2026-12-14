@@ -1,6 +1,11 @@
 name: Daily Collection
 
-# 日次収集API（POST /api/collection/daily）を定期実行する（guchi-apps/work-relay#33・#43）。
+# 日次収集API（POST /api/collection/daily）の予備の定期実行と異常通知（guchi-apps/work-relay#33・#43・#583）。
+#
+# **朝6時（JST）に収集を起こすのはVPSのポーラー（scripts/codex-analysis-worker.mjs）。**
+# `schedule`は数時間〜半日遅れるため時刻の指定には使えない。このワークフローはその後に呼び、
+# 済んでいれば何もせず結果だけ受け取り（`onlyIfDue=1`）、済んでいなければ代わりに収集する。
+# どちらの場合も結果を見て異常を通知する。手動実行は常に収集する。
 # 元は毎週日曜18:00の週次収集だったが、#43で1事業あたり週5件を日次差分で維持する仕様に変わり、
 # エンドポイント・cronとも日次へ変更した（`runWeeklyCollection`→`runDailyCollection`）。
 #
@@ -11,9 +16,8 @@ name: Daily Collection
 # Discordにも異常通知が飛ぶ（#314）。
 on:
   schedule:
-    # GitHub Actionsのcronは常にUTC。05:00 JST = 前日20:00 UTC。
-    # 混雑する正時は遅延しやすく、数十分ずれることがある（日次なので許容する）。
-    - cron: "0 20 * * *"
+    # GitHub Actionsのcronは常にUTC。06:30 JST = 前日21:30 UTC（ポーラーより後に動かす）。
+    - cron: "30 21 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -33,6 +37,7 @@ jobs:
         env:
           COLLECTION_CRON_SECRET: ${{ secrets.COLLECTION_CRON_SECRET }}
           DISCORD_ALERT_WEBHOOK_URL: ${{ secrets.DISCORD_ALERT_WEBHOOK_URL }}
+          EVENT_NAME: ${{ github.event_name }}
         run: |
           set -euo pipefail
 
@@ -58,10 +63,15 @@ jobs:
             exit 1
           fi
 
+          URL="https://research-desk.gucchii.com/api/collection/daily"
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            URL="${URL}?onlyIfDue=1"
+          fi
+
           BODY=$(mktemp)
           # 収集はRSSを複数取りに行くため時間がかかる。curl自身のタイムアウトを長めに取る。
           CODE=$(curl -sS -o "$BODY" -w '%{http_code}' --max-time 300 \
-            -X POST "https://research-desk.gucchii.com/api/collection/daily" \
+            -X POST "$URL" \
             -H "Authorization: Bearer ${COLLECTION_CRON_SECRET}") || CODE=000
 
           echo "HTTP ${CODE}"

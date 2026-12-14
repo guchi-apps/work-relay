@@ -308,9 +308,13 @@ Prismaが出せるJSON列の条件が完全一致までのためで、`ロッカ
 該当が無い週は0件でよい。調整済みの判定基準（`collection_search_policy`）は上書きしないため、古い基準が残っていてもプロンプトの規則が優先する。
 
 事業区分（エクステリア・ロッカー・AI関連）の業界情報の自動収集は`src/lib/collection.ts`の`runDailyCollection()`
-（元は週次のみの`runWeeklyCollection()`）が担当し、毎日05:00 JSTの`collection-daily.yml`が
-`POST /api/collection/daily`を叩く（元は20:00 JSTだったが、#216でChatGPT定期タスクが動いていた
-時刻に揃えた）。`targetFrom`は「今週（JST日曜0時始まり）の開始」に固定する
+（元は週次のみの`runWeeklyCollection()`）が担当し、**毎日06:00 JSTにVPSのポーラー
+（`scripts/codex-analysis-worker.mjs`）が`POST /api/collection/daily?onlyIfDue=1`を叩く**（#583。
+時刻の計算は`scripts/collection-schedule.mjs`）。GitHub Actionsの`schedule`は指定より数時間〜半日
+遅れて起動していたため、時刻の指定には使わない。`collection-daily.yml`（06:30 JST指定）は予備で、
+直近06:00以降の日次ランが`SUCCEEDED`・`PARTIAL`なら何もせずその結果を返し（Discordの異常通知は
+この結果で判定する）、無ければ代わりに収集する。日次ランは`supplementalFrom`が`null`であることで
+AIDE・AI検索の取り込みと区別する。`targetFrom`は「今週（JST日曜0時始まり）の開始」に固定する
 ——ローリング7日窓のままだと日次実行のたびに週境界をまたぐランが発生し、日次差分を週内へ集約する
 前提が崩れるため。
 
