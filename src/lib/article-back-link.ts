@@ -29,9 +29,9 @@ export function shouldAutoAnalyze(origin: ArticleOrigin | null, status: string |
   return origin === "inbox" && status === null && triage !== "rejected";
 }
 
-/** 一覧から詳細を開くリンク。開いていた仕分けタブを`triage`で引き継ぐ（未判定タブは省略する）。 */
+/** 一覧から詳細を開くリンク。開いていた仕分けタブを`triage`で引き継ぐ。 */
 export function articleDetailHref(articleId: string, origin: ArticleOrigin | null, triageParam?: string | null): string {
   if (origin !== "inbox") return `/dashboard/articles/${articleId}`;
   const tab = parseTriageParam(triageParam ?? undefined);
-  return `/dashboard/articles/${articleId}?from=${INBOX_ORIGIN_PARAM}${tab === "pending" ? "" : `&triage=${tab}`}`;
+  return `/dashboard/articles/${articleId}?from=${INBOX_ORIGIN_PARAM}&triage=${tab}`;
 }
