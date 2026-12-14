@@ -9,6 +9,8 @@
  * **解析の観点・出力スキーマ・失敗の分類はすべてResearch Desk側が持つ**ので、プロンプトを
  * 変えてもこのスクリプトを配り直す必要はない。
  *
+ * あわせて、日次収集（`POST /api/collection/daily`）を毎朝6時（JST）に起こす（#583）。
+ *
  * 設定は環境変数か、リポジトリ直下の`.env`（アプリ本体と同じファイル）から読む。
  * **PM2は`.env`を読まない**ので、共有シークレットをPM2のダンプ（`~/.pm2/dump.pm2`）へ
  * 持ち出さずに済むよう、このスクリプト自身が`.env`を読む。環境変数のほうが優先。
@@ -19,6 +21,7 @@
  *   ANALYSIS_POLL_INTERVAL_SECONDS 既定 60
  *   ANALYSIS_MAX_JOBS              1回のclaimで取る件数。既定 1
  *   ANALYSIS_JOB_TIMEOUT_SECONDS   1件あたりの実行上限。既定 600
+ *   COLLECTION_CRON_SECRET         日次収集を起こすときのシークレット。未設定なら起こさない
  *
  * 提供元ごとの環境変数（`CODEX_BIN`・`CODEX_MODEL`など）は`llm/`の各実装を参照。
  *
@@ -29,6 +32,7 @@ import { readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createDailyTrigger } from "./collection-schedule.mjs";
 import { createLlmClient } from "./llm/client.mjs";
 
 /** このスクリプトから見たリポジトリ（VPSでは配布先ディレクトリ）の直下。 */
@@ -67,6 +71,7 @@ loadEnvFile(join(APP_DIR, ".env"));
 const DEFAULT_BASE_URL = `http://127.0.0.1:${process.env.PORT || 3115}`;
 const BASE_URL = (process.env.RESEARCH_DESK_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
 const SECRET = process.env.ANALYSIS_WORKER_SECRET ?? "";
+const COLLECTION_SECRET = process.env.COLLECTION_CRON_SECRET ?? "";
 const HOST = process.env.ANALYSIS_WORKER_HOST ?? hostname();
 const POLL_INTERVAL_MS = Number(process.env.ANALYSIS_POLL_INTERVAL_SECONDS ?? 60) * 1000;
 const MAX_JOBS = Number(process.env.ANALYSIS_MAX_JOBS ?? 1);
@@ -153,6 +158,34 @@ async function tick(codexVersion) {
   }
 }
 
+/** 今日の分がまだなら日次収集を実行させる。済んでいるかの判定はアプリ側が持つ（`onlyIfDue`）。 */
+async function requestDailyCollection() {
+  const response = await fetch(`${BASE_URL}/api/collection/daily?onlyIfDue=1`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${COLLECTION_SECRET}` },
+    // RSSを順に取りに行くため、ジョブの取得・報告より長く待つ。
+    signal: AbortSignal.timeout(300_000),
+  });
+  if (!response.ok) throw new Error(`/api/collection/daily が ${response.status} を返しました`);
+  const result = await response.json();
+  log(`日次収集: ${result.skipped ? "今日の分は実行済みです" : "実行しました"}（status=${result.status ?? "?"}）`);
+}
+
+/**
+ * 朝6時の起動を見張る。ジョブの実行は数分かかるので、ポーリングのループとは別に回して
+ * 起動が後ろへずれないようにする。返り値は見張りを止める関数。
+ */
+function watchDailyCollection() {
+  if (!COLLECTION_SECRET) {
+    log("COLLECTION_CRON_SECRET が無いため、日次収集は起動しません。");
+    return () => {};
+  }
+  const trigger = createDailyTrigger({ send: requestDailyCollection, log });
+  void trigger();
+  const timer = setInterval(() => void trigger(), 60_000);
+  return () => clearInterval(timer);
+}
+
 async function main() {
   const codexVersion = await llm.readVersion();
   log(`ポーラーを開始します（host=${HOST} / 接続先=${BASE_URL} / ${llm.providerId}=${codexVersion ?? "不明"} / 間隔${POLL_INTERVAL_MS / 1000}秒）`);
@@ -161,6 +194,8 @@ async function main() {
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, () => { running = false; log(`${signal}を受け取りました。現在のジョブを終えてから停止します。`); });
   }
+
+  const stopWatching = watchDailyCollection();
 
   while (running) {
     const missing = missingConfig();
@@ -177,6 +212,7 @@ async function main() {
     if (!running) break;
     await new Promise((resolve) => setTimeout(resolve, missing.length > 0 ? IDLE_INTERVAL_MS : POLL_INTERVAL_MS));
   }
+  stopWatching();
   log("停止しました。");
 }
 

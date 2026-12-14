@@ -41,7 +41,7 @@ AI検索収集・RSSの検索語（判定基準からAIが作り直す）・記�
 [docs/architecture.md](docs/architecture.md)の「判定基準だけで収集する（#551）」。
 
 **本番のPM2にはプロセスが2つある**（#86）。Next.js本体（`research-desk`）と、記事AI解析の
-ポーラー（`research-desk-analysis-worker`。VPS上のCodex CLIを起動する）で、どちらも
+ポーラー（`research-desk-analysis-worker`。VPS上のCodex CLIを起動し、日次収集も毎朝6時JSTに起こす#583）で、どちらも
 `deploy/ecosystem.config.js`に居る。本番デプロイはVPSの`app-deploy-gate`が行い（#302）、gateは
 `pm2 delete deploy/ecosystem.config.js`で**ecosystemが宣言するプロセスをすべて**止めてから起動し直すため、
 `ecosystem.config.js`へアプリを足しても`deploy.yml`側で名前を並べる必要は無い（gate導入前は`deploy.yml`の
