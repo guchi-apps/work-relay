@@ -318,6 +318,11 @@ AIDE・AI検索の取り込みと区別する。`targetFrom`は「今週（JST�
 ——ローリング7日窓のままだと日次実行のたびに週境界をまたぐランが発生し、日次差分を週内へ集約する
 前提が崩れるため。
 
+**ポーラーは日次収集の応答を最長30分待つ**（#587。`DAILY_COLLECTION_TIMEOUT_MS`）。収集はRSSを順に取りに行き
+記事を1件ずつ登録するので5分を超えうる。`fetch`は応答ヘッダーが300秒以内に届かないと`signal`の指定に関係なく
+打ち切るため、長く待つこの呼び出しだけは`node:http`（`postAndWait()`）を使う。予備の`collection-daily.yml`は
+`curl --max-time 300`とApache経由のままなので、予備が代わりに収集して長引くと、収集は進んでも異常通知が出うる。
+
 **取り込む記事はRSSの公開日が直近7日（`RSS_WINDOW_DAYS`）以内のものだけ**（#476。`src/lib/collection-rules.ts`の
 `isWithinRssWindow()`）。以前は公開30日以内の記事を「補足」（`periodScope`＝`PAST_30_DAYS_SUPPLEMENT`）として
 取り込んでいたため、毎朝の新着に2〜4週間前のニュースが混ざり「今日何が届いたか」が分からなくなっていた。

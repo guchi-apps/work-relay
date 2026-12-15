@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MAX_ATTEMPTS_PER_DAY, RETRY_INTERVAL_MS, createDailyTrigger, latestScheduledAt } from "../../scripts/collection-schedule.mjs";
+import { createServer, type RequestListener } from "node:http";
+import type { AddressInfo } from "node:net";
+import { MAX_ATTEMPTS_PER_DAY, RETRY_INTERVAL_MS, createDailyTrigger, latestScheduledAt, postAndWait } from "../../scripts/collection-schedule.mjs";
 
 const at = (jst: string) => new Date(`${jst}+09:00`);
 
@@ -47,5 +49,36 @@ describe("createDailyTrigger", () => {
     finish();
     await first;
     assert.equal(calls, 1);
+  });
+});
+
+describe("postAndWait", () => {
+  async function withServer(listener: RequestListener, run: (url: string) => Promise<void>) {
+    const server = createServer(listener);
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      await run(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }
+
+  it("POSTとヘッダーを送り、状態コードと本文を返す", async () => {
+    await withServer(
+      (req, res) => { res.statusCode = 500; res.end(`${req.method} ${req.headers.authorization}`); },
+      async (url) => {
+        assert.deepEqual(await postAndWait(url, { headers: { authorization: "Bearer s" }, timeoutMs: 5000 }), { status: 500, body: "POST Bearer s" });
+      },
+    );
+  });
+
+  it("上限までに応答が無ければ失敗する", async () => {
+    await withServer(
+      () => {},
+      async (url) => {
+        await assert.rejects(postAndWait(url, { headers: {}, timeoutMs: 200 }), /応答がありませんでした/);
+      },
+    );
   });
 });
