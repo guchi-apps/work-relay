@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.11.2",
+    date: "2026-12-15",
+    changes: [
+      "毎朝の自動収集が時間のかかるときでも、途中で失敗扱いにならず最後まで待てるようになりました。",
+    ],
+  },
+  {
     version: "2.11.1",
     date: "2026-12-15",
     changes: [
