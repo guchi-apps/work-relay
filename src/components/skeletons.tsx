@@ -134,7 +134,7 @@ export function SettingsSkeleton() {
 export function AnalysisStatusSkeleton() {
   return (
     <section className="content">
-      <HeaderSkeleton breadcrumb />
+      <HeaderSkeleton />
       <Bar width="100%" height={42} className="sk-weeknav" />
       <div className="q-grid">
         <div className="q-col">
