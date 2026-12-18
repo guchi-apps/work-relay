@@ -828,7 +828,7 @@ ChatGPTアカウント認証なら`auth_mode`が`chatgpt`・`OPENAI_API_KEY`が`
 - ポーラーは子プロセスの環境から**`OPENAI_API_KEY`を必ず削除**してから`codex`を起動する
 - 報告された`codexAuthMode`が`chatgpt`以外なら、実行が成功しうる状態でも`auth_required`として
   止める（`classifyFailure()`）。APIキー認証へ切り替わったまま従量課金で回り続けるのを防ぐため
-- 画面上部の実行環境ストリップ（`AnalysisStatusStrip`）に認証方式・最終応答・キュー件数を出す
+- AI解析画面上部の実行環境ストリップ（`AnalysisStatusStrip`）に認証方式・最終応答・キュー件数を出す
 
 失敗の分類（ログイン切れ／利用枠到達／出力不正／実行失敗／時間切れ）は**サーバー側の
 `src/lib/analysis-job-rules.ts`**が行い、ポーラーは終了コードと標準エラーの末尾だけを送る。
@@ -869,7 +869,7 @@ jq -r .auth_mode ~/.codex/auth.json             # `chatgpt` であること（�
 codex login status                              # 人が読む用。`Logged in using ChatGPT`
 ```
 
-画面上部の実行環境ストリップにも、認証方式・最終応答・待ち件数が出る。
+AI解析画面上部の実行環境ストリップにも、認証方式・最終応答・待ち件数が出る。
 
 ### DBに繋がない単体テスト（`pnpm test`）
 
@@ -1043,10 +1043,10 @@ RSS収集（`runDailyCollection()`）が使う検索クエリは`industry_busine
 `src/lib/article-language.ts`の簡易判定（ひらがな・カタカナ・漢字が文字に占める割合が2割未満か）で、題名が外国語の記事に
 「英語」バッジを、要約が日本語を含まない記事に注意書きを出す。既存記事の要約は書き換えない。
 
-## 解析状況画面（`/dashboard/analysis`, #137）
+## AI解析画面（解析状況画面、`/dashboard/analysis`, #137）
 
-業界ニュース画面上部の「ChatGPT 解析」の帯（`AnalysisStatusStrip`）は、帯全体がこの画面への
-リンクになっている（解析状況画面自身に置くときだけ`linked={false}`でリンクにしない）。画面は
+メニューの「AI解析」から開く（#592。業界ニュース画面上部にあった「ChatGPT 解析」の帯は撤去し、
+帯（`AnalysisStatusStrip`）はこの画面の上部にだけ出す。停止・認証切れの警告もこの画面で確認する）。画面は
 `getAnalysisQueueDetail()`（`src/lib/article-analysis.ts`）の結果を、解析中・待ち・要対応・最近完了・
 実行環境・今日の実績に分けて出し、`AutoRefresh`（`router.refresh()`）で15秒ごとに読み直す。
 タブが裏にある間は読み直さない。
