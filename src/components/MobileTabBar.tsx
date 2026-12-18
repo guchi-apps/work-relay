@@ -11,7 +11,7 @@ export default function MobileTabBar() {
   const pathname = usePathname();
   return (
     <nav className="tab-dock" aria-label="主要メニュー">
-      {workspaceLinks.map((link) => {
+      {workspaceLinks.filter((link) => !link.sidebarOnly).map((link) => {
         const active = pathname === link.href;
         return (
           <Link key={link.href} href={link.href} className={active ? "active" : undefined} aria-label={link.label} aria-current={active ? "page" : undefined}>
