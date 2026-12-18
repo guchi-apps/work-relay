@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, ExternalLink, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import AnalysisStatusStrip from "@/components/AnalysisStatusStrip";
 import DeskRow from "@/components/DeskRow";
 import SameTopic from "@/components/SameTopic";
 import ArticleAnalysisBlock from "@/components/ArticleAnalysisBlock";
@@ -10,7 +9,6 @@ import TriageDesk from "@/components/TriageDesk";
 import { articleDetailHref } from "@/lib/article-back-link";
 import { getCurrentUser } from "@/lib/auth";
 import { businessLabel, businessParam, getBusinesses, parseBusinessParam, sortBusinesses, type BusinessDef } from "@/lib/businesses";
-import { getAnalysisOverview } from "@/lib/article-analysis";
 import { pickDisplaySummary, summaryPlaceholder } from "@/lib/display-summary";
 import { countTriage, formatDateTime, formatWeekLabel, getLastCollectedAt, getTodayCollection, getWeekRange, listTimeline, OLDEST_WEEK_OFFSET, toStringArray, type BusinessParam, type ImportanceParam, type TimelineItem, type TodayCollection } from "@/lib/industry-information";
 import { cardBadge, dayHeading, displayDate, followUpLabel, formatDayWithWeekday, groupByCollectedDay, isStaleArticle, parsePeriodParam, periodParam, RECENT_PERIOD_DAYS, TIMELINE_LIMIT, type TimelinePeriod } from "@/lib/timeline";
@@ -114,7 +112,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (user.status === "unauthenticated") redirect("/login");
   const params = await searchParams;
   const now = new Date();
-  const [businessesRaw, counts, today, lastCollectedAt, overview] = await Promise.all([getBusinesses(), countTriage(), getTodayCollection(now), getLastCollectedAt(), getAnalysisOverview()]);
+  const [businessesRaw, counts, today, lastCollectedAt] = await Promise.all([getBusinesses(), countTriage(), getTodayCollection(now), getLastCollectedAt()]);
   const businesses = sortBusinesses(businessesRaw);
   const triage = parseTriageParam(params.triage);
   const query: Query = {
@@ -172,7 +170,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <button type="submit">絞り込む</button>
         </form>
       </details>
-      <AnalysisStatusStrip overview={overview} />
       <div className="desk-rows">
         {days.length === 0 ? <div className="no-results">{emptyMessages[triage]}</div> : days.map((day) => <div key={day.key}>
           <h2 className="desk-day">{dayHeading(day.date, now)}<span>{formatDayWithWeekday(day.date)}・{day.items.length}件</span></h2>

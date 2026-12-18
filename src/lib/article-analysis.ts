@@ -358,7 +358,7 @@ export async function setTriageDecision(articleIds: string[], adopt: boolean, re
 export type AnalysisOverview = { queued: number; running: number; failed: number; authRequired: number; worker: { host: string; lastSeenAt: Date; codexAuthMode: string | null; codexVersion: string | null; lastError: string | null } | null };
 
 /**
- * 画面上部の実行環境ストリップに出す、キューの件数とポーラーの生存状況。
+ * AI解析画面上部の実行環境ストリップに出す、キューの件数とポーラーの生存状況。
  *
  * 失敗・認証待ちは**記事の最新状態**（`analysisStatus`）で数える（#137）。ジョブの件数で数えると、
  * 再解析で直った記事の過去の失敗まで積み上がり続け、解析状況画面の「要対応」と数が合わない。

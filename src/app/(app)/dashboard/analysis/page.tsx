@@ -32,9 +32,9 @@ function ItemMeta({ item, businesses, children }: { item: QueueItem; businesses:
 }
 
 /**
- * 解析状況画面（#137）。
+ * AI解析画面（解析状況画面、#137）。
  *
- * 画面上部の「ChatGPT 解析」の帯から開く。いま何を解析していて、何が順番を待っていて、
+ * メニューの「AI解析」から開く（#592）。いま何を解析していて、何が順番を待っていて、
  * 何が失敗・認証待ちで止まっているかを、ポーラーが取る順のまま並べる。
  */
 export default async function AnalysisStatusPage() {
@@ -51,12 +51,11 @@ export default async function AnalysisStatusPage() {
 
   return <section className="content">
     <AutoRefresh seconds={AUTO_REFRESH_SECONDS} />
-    <Link className="breadcrumb" href="/dashboard">‹　業界ニュースへ戻る</Link>
     <header className="page-header">
-      <div><p className="eyebrow">{ACTIVE_PROVIDER.serviceName.toUpperCase()} ANALYSIS</p><h1>解析状況</h1></div>
+      <div><p className="eyebrow">{ACTIVE_PROVIDER.serviceName.toUpperCase()} ANALYSIS</p><h1>AI解析</h1></div>
       <span className="q-refresh"><i />{AUTO_REFRESH_SECONDS}秒ごとに自動更新 · {formatSnapshotTime(now)} 時点</span>
     </header>
-    <AnalysisStatusStrip overview={overview} now={now} linked={false} />
+    <AnalysisStatusStrip overview={overview} now={now} />
 
     <div className="q-grid">
       <div className="q-col">
