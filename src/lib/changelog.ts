@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.12.1",
+    date: "2026-12-19",
+    changes: [
+      "スマホの下部メニューから「AI解析」を外し、4項目（ニュース・画像・メモ・履歴）に戻しました。「AI解析」はこれまでどおりサイドのメニュー（スマホは左上の☰）から開けます。",
+    ],
+  },
+  {
     version: "2.12.0",
     date: "2026-12-19",
     changes: [
