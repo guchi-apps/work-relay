@@ -19,6 +19,14 @@ enum ShareConstants {
     static let openURL = URL(string: "workrelay://share")!
 }
 
+/// 共有された写真を、写真ライブラリの元の写真と照合するための手がかり
+nonisolated struct PhotoSource: Codable, Equatable {
+    /// 撮影日時（UNIX秒）
+    var takenAt: Double
+    var width: Int
+    var height: Int
+}
+
 /// 共有拡張が端末に残す、取り込み待ちの内容。写真はJPEGのファイルとして同じフォルダに置く
 struct PendingShare: Codable, Equatable {
     var id: String
@@ -27,6 +35,8 @@ struct PendingShare: Codable, Equatable {
     var text: String
     var url: String?
     var fileNames: [String]
+    /// `fileNames` と同じ順。古い控えには無い
+    var photoSources: [PhotoSource?]?
 
     var photoCount: Int { fileNames.count }
 
@@ -72,7 +82,7 @@ enum ShareStore {
     }
 
     /// 既存の控えを消して保存し直す。書き込みに失敗したら throw（呼び出し側が利用者に知らせる）
-    static func save(title: String, text: String, url: String?, photos: [Data]) throws -> PendingShare {
+    static func save(title: String, text: String, url: String?, photos: [Data], photoSources: [PhotoSource?]) throws -> PendingShare {
         guard let folder else { throw ShareStoreError.containerUnavailable }
         discard()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -89,7 +99,8 @@ enum ShareStore {
             title: String(title.prefix(ShareLimits.maxTitleLength)),
             text: text,
             url: url,
-            fileNames: names
+            fileNames: names,
+            photoSources: photoSources
         )
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601

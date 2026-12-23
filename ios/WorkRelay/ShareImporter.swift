@@ -71,6 +71,10 @@ final class ShareImporter: ObservableObject {
         case .opened(let path):
             ShareStore.discard()
             notice = nil
+            // 送信後に元の写真を削除できるよう、受け取り番号と手がかりを結び付けておく
+            if let shareId = URLComponents(string: path)?.queryItems?.first(where: { $0.name == "shared" })?.value {
+                PhotoBridge.shared.rememberShare(id: shareId, sources: share.photoSources, count: share.photoCount)
+            }
             openPath?(path)
         case .unauthorized:
             notice = .loginRequired(summary: share.summary)

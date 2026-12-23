@@ -1,10 +1,11 @@
 "use client";
 
-import { Check, Inbox, Camera, ImagePlus, Info } from "lucide-react";
+import { Check, Inbox, Camera, ImagePlus, Info, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
 import { DEFAULT_WIDTH, WIDTH_PRESETS, buildImageMailZip, type ImageMailZipResult, type WidthPreset } from "@/lib/image-mail-client";
+import { deleteNativePhotos, describeDeleteResult, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
 
 type ShareNotice = { kind: "received"; count: number } | { kind: "error"; message: string };
 
@@ -49,6 +50,8 @@ type SendResult = { ok: true } | { ok: false; message: string };
 interface SelectedImage {
   id: string;
   file: File;
+  /** 送信後に端末から削除するための指し方（iOSアプリで選んだ・共有した写真だけ。#603）。 */
+  ref?: PhotoRef;
   /** 縮小サムネイルのBlob URL。元画像は表示しない（#349）。 */
   previewUrl: string | null;
   /** pending=作成待ち / loading=作成中 / ready=表示可 / skipped=低速のため省略 / failed=作成失敗 */
@@ -82,6 +85,12 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   // 画面を開き直したときに、前回のジョブの結果を知らせる（#495）。
   const [jobNotice, setJobNotice] = useState<{ kind: "running" | "done" | "failed" | "unknown"; message: string } | null>(null);
   const mountedRef = useRef(true);
+  // iOSアプリだけ: 送り終えた写真の削除（#603）と、標準の写真選択の読み込み中。
+  const [deletion, setDeletion] = useState<PendingDeletion | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
+  const [picking, setPicking] = useState(false);
+  const [pickError, setPickError] = useState<string | null>(null);
 
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(shareError ? { kind: "error", message: SHARE_ERROR_MESSAGES[shareError] ?? "共有された写真を受け取れませんでした。" } : null);
 
@@ -145,7 +154,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         const files = form.getAll("files").filter((value): value is File => value instanceof File);
         const sharedTitle = form.get("title");
         if (files.length === 0) return;
-        addFiles(files);
+        let refs: PhotoRef[] = [];
+        if (sharedId && hasNativePhotos()) refs = await nativeSharedRefs(sharedId).catch(() => []);
+        addFiles(files, refs.length === files.length ? refs : []);
         if (typeof sharedTitle === "string" && sharedTitle) setTitle((current) => current || sharedTitle);
         setShareNotice({ kind: "received", count: files.length });
       } catch {
@@ -188,6 +199,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   // 画面を開き直したとき、前回のジョブが残っていれば状態を追う。
   useEffect(() => {
     const id = readStoredJobId();
+    const stored = hasNativePhotos() ? readPendingDeletion() : null;
+    // 追うジョブが無いのに「送信中」のままの控えは、結果を確認できなかったものとして扱う。
+    if (stored) updateDeletion(stored.status === "sending" && stored.jobId !== id ? { ...stored, status: "unknown" } : stored);
     if (!id) return;
     void followJob(id, null);
     // 表示時に一度だけ確認する。
@@ -202,10 +216,47 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     setSendResult(null);
   }
 
-  function addFiles(fileList: FileList | File[] | null) {
+  function updateDeletion(value: PendingDeletion | null) {
+    writePendingDeletion(value);
+    setDeletion(value);
+  }
+
+  async function runDelete(target: PendingDeletion) {
+    setDeleting(true);
+    setDeleteNotice(null);
+    try {
+      const { done, message } = describeDeleteResult(await deleteNativePhotos(target.refs));
+      setDeleteNotice(message);
+      if (done) updateDeletion(null);
+    } catch {
+      setDeleteNotice("削除できませんでした。もう一度お試しください。");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  async function handlePick() {
+    if (!hasNativePhotos()) {
+      pickInputRef.current?.click();
+      return;
+    }
+    setPicking(true);
+    setPickError(null);
+    try {
+      const { files, refs, failed } = await pickNativePhotos();
+      addFiles(files, refs);
+      if (failed > 0) setPickError(`${failed}枚は読み込めませんでした。`);
+    } catch {
+      setPickError("写真の読み込みに失敗しました。もう一度お試しください。");
+    } finally {
+      setPicking(false);
+    }
+  }
+
+  function addFiles(fileList: FileList | File[] | null, refs: (PhotoRef | undefined)[] = []) {
     if (!fileList || fileList.length === 0) return;
     const skip = shouldSkipThumbnails(readNetworkHint());
-    const added: SelectedImage[] = Array.from(fileList).map((file) => ({ id: crypto.randomUUID(), file, previewUrl: null, thumb: skip ? "skipped" : "pending" }));
+    const added: SelectedImage[] = Array.from(fileList).map((file, index) => ({ id: crypto.randomUUID(), file, ref: refs[index], previewUrl: null, thumb: skip ? "skipped" : "pending" }));
     setImages((current) => [...current, ...added]);
     resetOutcome();
   }
@@ -225,6 +276,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     setImages([]);
     setTitle("");
     setShareNotice(null);
+    setPickError(null);
+    setDeleteNotice(null);
+    updateDeletion(null);
     resetOutcome();
   }
 
@@ -259,7 +313,10 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         const response = await fetch(`/api/image-mail/jobs/${encodeURIComponent(id)}`, { cache: "no-store" });
         if (response.status === 404) {
           writeStoredJobId(null);
-          if (!pending) setJobNotice({ kind: "unknown", message: JOB_UNKNOWN_MESSAGE });
+          if (!pending) {
+            setJobNotice({ kind: "unknown", message: JOB_UNKNOWN_MESSAGE });
+            settleDeletion(id, "unknown");
+          }
           return null;
         }
         if (response.ok) snapshot = (await response.json()) as JobSnapshot;
@@ -271,6 +328,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         if (snapshot.status !== "running") {
           writeStoredJobId(null);
           if (!pending) {
+            settleDeletion(id, snapshot.status);
             setJobNotice(snapshot.status === "done"
               ? { kind: "done", message: `「${snapshot.title}」の送信が完了しました。Gmailで受信を確認してください。` }
               : { kind: "failed", message: `「${snapshot.title}」の送信に失敗しました。${snapshot.message ?? ""}もう一度写真を選んで送信してください。` });
@@ -281,6 +339,13 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       await new Promise((resolve) => setTimeout(resolve, JOB_POLL_INTERVAL_MS));
     }
     return null;
+  }
+
+  // 開き直した画面で前回のジョブの結果が分かったとき。削除は自動で始めず、ボタンを出すだけにする。
+  function settleDeletion(jobId: string, result: "done" | "failed" | "unknown") {
+    const stored = readPendingDeletion();
+    if (!stored || stored.jobId !== jobId) return;
+    updateDeletion(result === "failed" ? null : { ...stored, status: result === "done" ? "sent" : "unknown" });
   }
 
   function buildPartForm(index: number, part: { zip: Uint8Array; imageCount: number }, total: number, width: number): FormData {
@@ -296,7 +361,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   }
 
   // ジョブに載らない大きさのときの従来の送り方。送信済みでない最初の通から順に送り、失敗したらそこで止める。
-  async function sendSequentially(result: ImageMailZipResult) {
+  async function sendSequentially(result: ImageMailZipResult): Promise<boolean> {
     setPhase("legacy");
     const total = result.parts.length;
     for (const [index, part] of result.parts.entries()) {
@@ -315,11 +380,12 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       if (failure) {
         setPartStatus(index, "failed");
         setSendResult({ ok: false, message: total > 1 ? `${index + 1}/${total}通目の送信に失敗しました。${failure}` : failure });
-        return;
+        return false;
       }
       setPartStatus(index, "done");
     }
     setSendResult({ ok: true });
+    return true;
   }
 
   // 送信済みでない通を、まとめてサーバーの送信ジョブへ渡す（#495）。渡し終われば画面を閉じても送信は続き、
@@ -329,6 +395,19 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     setSending(true);
     setSendResult(null);
     setJobNotice(null);
+    setDeleteNotice(null);
+    updateDeletion(null);
+    // 写真を増減するとZIPを作り直すので、ここにある写真が送る内容と一致する。
+    const refs = hasNativePhotos() ? images.flatMap((image) => (image.ref ? [image.ref] : [])) : [];
+    const target: PendingDeletion | null = refs.length > 0 ? { jobId: null, title: title.trim(), refs, status: "sending" } : null;
+    // 送信を確認できたら、続けてiOSの削除確認を出す。
+    const deleteSent = () => {
+      if (!target) return;
+      const sent: PendingDeletion = { ...target, status: "sent" };
+      updateDeletion(sent);
+      // 削除確認の操作を待つ間、送信ボタンを「送信中」のままにしない。
+      void runDelete(sent);
+    };
     const total = buildResult.parts.length;
     try {
       const pending = buildResult.parts.map((_, index) => index).filter((index) => partStatuses[index] !== "done");
@@ -359,7 +438,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       }
 
       if (fallback) {
-        await sendSequentially(buildResult);
+        if (await sendSequentially(buildResult)) deleteSent();
         return;
       }
       if (failure || !jobId) {
@@ -368,15 +447,23 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       }
 
       writeStoredJobId(jobId);
+      if (target) {
+        target.jobId = jobId;
+        // 送信中は画面に出さず、控えるだけ。
+        writePendingDeletion(target);
+      }
       setPhase("server");
       for (const index of pending) setPartStatus(index, "waiting");
       const finished = await followJob(jobId, pending);
       if (!mountedRef.current) return;
       if (!finished) {
         setSendResult({ ok: false, message: JOB_UNKNOWN_MESSAGE });
+        if (target) updateDeletion({ ...target, status: "unknown" });
       } else if (finished.status === "done") {
         setSendResult({ ok: true });
+        deleteSent();
       } else {
+        writePendingDeletion(null);
         setSendResult({ ok: false, message: finished.message ?? "送信に失敗しました" });
       }
     } finally {
@@ -392,7 +479,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const allSent = partCount > 0 && doneCount === partCount;
   const nextPart = partStatuses.findIndex((status) => status !== "done") + 1;
   // サムネイル作成中はボタンを塞がない（#349）。塞ぐのは共有写真の受け取り中だけ。
-  const loadingPhotos = receiving;
+  const loadingPhotos = receiving || picking;
   const canBuild = !building && !loadingPhotos && images.length > 0 && title.trim().length > 0;
   const canSend = !sending && buildResult !== null && !allSent;
 
@@ -400,8 +487,28 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     ? partCount > 1 ? `${Math.max(nextPart, 1)}/${partCount}を送信中…` : "送信中…"
     : partCount > 1 ? (doneCount > 0 ? `${nextPart}/${partCount}から送信を再開する` : `${partCount}通に分けて送信する`) : "この内容で送信する";
 
+  // 送信が終わった画面では結果の下に、開き直した画面では上に出す。
+  const deletionPanel = (deleteNotice || (deletion && deletion.status !== "sending")) && (
+    <div className="share-received" role="status">
+      <span className="share-received-mark" aria-hidden="true">{deleting ? <i className="spin" /> : <Trash2 className="ic" aria-hidden="true" />}</span>
+      <div>
+        {deletion && deletion.status !== "sending" && (
+          <p>{deletion.status === "sent" ? `「${deletion.title}」で送った写真を、iPhoneから削除できます。` : `「${deletion.title}」の送信結果を確認できませんでした。Gmailで届いていれば削除できます。`}</p>
+        )}
+        {deleteNotice && <small>{deleteNotice}</small>}
+        {deletion && deletion.status !== "sending" && (
+          <div className="imgmail-add">
+            <button type="button" className="cta" disabled={deleting} onClick={() => void runDelete(deletion)}>端末の写真を削除</button>
+            <button type="button" className="cta ghost" disabled={deleting} onClick={() => { updateDeletion(null); setDeleteNotice(null); }}>削除しない</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
     <>
+    {!sendResult && deletionPanel}
     {shareNotice && (
       shareNotice.kind === "received" ? (
         <div className="share-received" role="status">
@@ -444,16 +551,17 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         <div className="imgmail-block-head"><h2>写真</h2><span>{images.length}枚選択中</span></div>
         <div className="imgmail-add">
           <button type="button" className="cta" disabled={loadingPhotos} onClick={() => captureInputRef.current?.click()}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
-          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => pickInputRef.current?.click()}>
+          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => void handlePick()}>
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
         </div>
         {loadingPhotos && (
           <div className="imgmail-loading" role="status" aria-live="polite">
             <i className="spin" aria-hidden="true" />
-            共有された写真を受け取っています…
+            {receiving ? "共有された写真を受け取っています…" : "写真を読み込んでいます…"}
           </div>
         )}
+        {pickError && <p className="helper" style={{ color: "var(--warn)" }} role="alert">{pickError}</p>}
         <input ref={captureInputRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         <input ref={pickInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         {images.length > 0 && (
@@ -539,6 +647,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
           </div>
         )
       )}
+
+      {sendResult && deletionPanel}
 
       <p className="helper">3MBを超える場合は、3MB以下のZIPに分けて複数のメールで送ります。</p>
     </div>
