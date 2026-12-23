@@ -8,6 +8,8 @@ struct SharedContent {
     var text = ""
     var url: String?
     var photos: [Data] = []
+    /// `photos` と同じ順の、元の写真を照合するための手がかり（送信後の削除に使う。読めなければ nil）
+    var photoSources: [PhotoSource?] = []
     /// 20枚を超えたため渡せない写真の数
     var droppedPhotos = 0
     /// 読み込めなかった項目の数（写真が壊れている・非対応の形式など）
@@ -56,8 +58,9 @@ enum ShareContentLoader {
 
         content.droppedPhotos = max(0, imageProviders.count - ShareLimits.maxFiles)
         for provider in imageProviders.prefix(ShareLimits.maxFiles) {
-            if let data = await loadPhoto(provider) {
-                content.photos.append(data)
+            if let photo = await loadPhoto(provider) {
+                content.photos.append(photo.data)
+                content.photoSources.append(photo.source)
             } else {
                 content.unreadableItems += 1
             }
@@ -78,42 +81,38 @@ enum ShareContentLoader {
     }
 
     /// 一時ファイルは読み込み関数の中でしか有効でないため、その中で縮小まで済ませる
-    private static func loadPhoto(_ provider: NSItemProvider) async -> Data? {
+    private static func loadPhoto(_ provider: NSItemProvider) async -> (data: Data, source: PhotoSource?)? {
         await withCheckedContinuation { continuation in
             _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
                 guard let url else { return continuation.resume(returning: nil) }
-                continuation.resume(returning: PhotoShrinker.shrink(fileURL: url, maxPixel: ShareLimits.maxPixel, quality: 0.8))
+                let data = PhotoShrinker.shrink(fileURL: url, maxPixel: ShareLimits.maxPixel, quality: 0.8)
+                continuation.resume(returning: data.map { ($0, photoSource(fileURL: url)) })
             }
         }
     }
-}
 
-/// 写真を長辺 `maxPixel` のJPEGに縮める。出力にはメタデータ（撮影場所など）を載せない
-enum PhotoShrinker {
-    nonisolated static func shrink(fileURL: URL, maxPixel: Int, quality: Double) -> Data? {
-        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
-        return encode(source: source, maxPixel: maxPixel, quality: quality)
-    }
+    /// 共有シートは写真ライブラリの識別子を渡さないため、元ファイルの撮影日時と画素数を控える。
+    /// 撮影日時の無い画像は照合できない（送信後の削除の対象にしない）
+    private nonisolated static func photoSource(fileURL: URL) -> PhotoSource? {
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let original = exif[kCGImagePropertyExifDateTimeOriginal] as? String
+        else { return nil }
 
-    /// 縮小済みのJPEGをさらに縮める（合計が10MBを超えたときの2回目）
-    nonisolated static func shrink(data: Data, maxPixel: Int, quality: Double) -> Data? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
-        return encode(source: source, maxPixel: maxPixel, quality: quality)
-    }
-
-    private nonisolated static func encode(source: CGImageSource, maxPixel: Int, quality: Double) -> Data? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
-            kCGImageSourceShouldCacheImmediately: true,
-        ]
-        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        let output = NSMutableData()
-        guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        // 元のメタデータをコピーしない（位置情報を送らない）。向きは Transform で画素に反映済み
-        CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { return nil }
-        return output as Data
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        var text = original
+        if let offset = exif[kCGImagePropertyExifOffsetTimeOriginal] as? String {
+            formatter.dateFormat = "yyyy:MM:dd HH:mm:ssxxx"
+            text += offset
+        } else {
+            // 時差の記録が無い写真は、この端末の時間帯で撮ったとみなす
+            formatter.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        }
+        guard let date = formatter.date(from: text) else { return nil }
+        return PhotoSource(takenAt: date.timeIntervalSince1970, width: width, height: height)
     }
 }

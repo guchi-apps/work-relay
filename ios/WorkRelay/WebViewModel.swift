@@ -30,11 +30,16 @@ final class WebViewModel: NSObject, ObservableObject {
         configuration.userContentController.addScriptMessageHandler(
             PushBridge.shared, contentWorld: .page, name: PushBridge.messageName
         )
+        // 写真の選択と、送信後の端末からの削除（#603）
+        configuration.userContentController.addScriptMessageHandler(
+            PhotoBridge.shared, contentWorld: .page, name: PhotoBridge.messageName
+        )
 
         webView = WKWebView(frame: .zero, configuration: configuration)
         shareImporter = ShareImporter(webView: webView)
         super.init()
         shareImporter.openPath = { [weak self] path in self?.loadAppPath(path) }
+        PhotoBridge.shared.webView = webView
 
         webView.navigationDelegate = self
         webView.uiDelegate = self

@@ -47,7 +47,7 @@ final class ShareModel: ObservableObject {
 
     func confirm() {
         do {
-            _ = try ShareStore.save(title: title, text: content.text, url: content.url, photos: content.photos)
+            _ = try ShareStore.save(title: title, text: content.text, url: content.url, photos: content.photos, photoSources: content.photoSources)
             phase = .saved
             onOpenApp()
         } catch {

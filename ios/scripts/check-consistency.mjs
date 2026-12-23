@@ -68,6 +68,14 @@ export function checkConsistency() {
   if (!/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {
     problems.push("WorkRelay-Info.plist に NSCameraUsageDescription がありません（カメラ起動でクラッシュする）");
   }
+  // 送信した写真の削除（#603）。利用目的が無いと、許可を求めた瞬間にアプリが強制終了する
+  if (!/<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {
+    problems.push("WorkRelay-Info.plist に NSPhotoLibraryUsageDescription がありません（写真の削除でクラッシュする）");
+  }
+  const photosName = read("ios/WorkRelay/PhotoBridge.swift").match(/messageName = "([^"]+)"/)?.[1];
+  if (!photosName || !read("src/lib/native-photos.ts").includes(`messageHandlers?.${photosName}`)) {
+    problems.push(`写真の橋渡しの名前が Swift と TS で一致しません: Swift=${photosName}`);
+  }
   const plistRefs = pbxproj.match(/INFOPLIST_FILE = "?WorkRelay-Info\.plist"?;/g)?.length ?? 0;
   // 共有拡張（INFOPLIST_FILE = WorkRelayShare-Info.plist）ぶんの2設定は別に数える
   const shareRefs = pbxproj.match(/INFOPLIST_FILE = "?WorkRelayShare-Info\.plist"?;/g)?.length ?? 0;
