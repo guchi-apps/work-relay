@@ -1148,11 +1148,12 @@ Supabaseセッションを**一度限りのコード**でWebViewへ渡す（Yote
 iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・記事のURL・文章をショートカット無しで渡す。受け口は既存の
 `POST /api/share/inbox`のまま（写真は20枚・合計10MB・10分・サーバーのメモリにだけ置く、は不変）。
 
-1. **拡張**（`ios/WorkRelayShare/`）は確認画面を出すだけで、**何も送信しない**。写真は1枚ずつ長辺1600px・JPEG・メタデータ無し
+1. **拡張**（`ios/WorkRelayShare/`）は内容を端末へ渡すだけで、**何も送信しない**。写真は1枚ずつ長辺1600px・JPEG・メタデータ無し
    （撮影場所を外す）に縮め、合計が10MBを超えるときだけ1200px・品質0.6で作り直す。それでも超えるときは渡さずに理由を出す
-2. 確認後、**App Group**（`group.com.gucchii.workrelay`）の共有コンテナへ保存し（`ios/Shared/ShareStore.swift`。同時に1件。
+2. 写真だけのときは確認画面を挟まず（#605。前回分の置き換え・20枚超・読み込めない項目があるとき、記事のURL・文章は確認を出す）、
+   **App Group**（`group.com.gucchii.workrelay`）の共有コンテナへ保存し（`ios/Shared/ShareStore.swift`。同時に1件。
    新しい共有で置き換わる旨は拡張が出す）、`workrelay://share`でアプリを開く。**開く公開APIが拡張には無い**ため、レスポンダチェーンの
-   `UIApplication`へ`openURL:options:completionHandler:`を送る。開けなくても、アプリが前面になるたびに保存分を取り込む
+   `UIApplication`へ`openURL:options:completionHandler:`を送る。開けたら共有シートを閉じる。開けなくても、アプリが前面になるたびに保存分を取り込む
 3. **アプリ**（`ShareImporter.swift`）が、WKWebViewのセッションCookieで`POST /api/share/inbox`（`Accept: application/json`）へ渡し、返った
    `openUrl`（「画像を送る」「共有された記事／文章」）をWebViewで開く。**トークンは新設せず、`SHARE_SHORTCUT_TOKEN`も使わない**
    （`Authorization`を付けないのでサーバーはセッション認証になる。`acceptsJson()`で、リダイレクトではなくJSON・401を返す）。
