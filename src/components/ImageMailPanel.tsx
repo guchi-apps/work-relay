@@ -4,7 +4,8 @@ import { Check, Inbox, Camera, ImagePlus, Info } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
-import { DEFAULT_WIDTH, WIDTH_PRESETS, buildImageMailZip, type ImageMailZipResult, type WidthPreset } from "@/lib/image-mail-client";
+import { buildImageMailZip, type ImageMailZipResult } from "@/lib/image-mail-client";
+import { DEFAULT_SHORT_SIDE, SHORT_SIDE_MAX, SHORT_SIDE_MIN, SHORT_SIDE_STEP } from "@/lib/image-mail-auto";
 
 type ShareNotice = { kind: "received"; count: number } | { kind: "error"; message: string };
 
@@ -68,7 +69,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [images, setImages] = useState<SelectedImage[]>([]);
   // 共有メニューから開いたとき、サーバーの一時領域から写真を受け取っている間。
   const [receiving, setReceiving] = useState(Boolean(sharedId));
-  const [widthMode, setWidthMode] = useState<WidthPreset>(DEFAULT_WIDTH);
+  // 短辺は「自動」か、手動のスライダーの値（#604）。
+  const [sizeMode, setSizeMode] = useState<"auto" | "manual">("auto");
+  const [manualSide, setManualSide] = useState(DEFAULT_SHORT_SIDE);
   const [building, setBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [buildResult, setBuildResult] = useState<ImageMailZipResult | null>(null);
@@ -228,11 +231,21 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     resetOutcome();
   }
 
+  function changeSizeMode(mode: "auto" | "manual") {
+    setSizeMode(mode);
+    resetOutcome();
+  }
+
+  function changeManualSide(side: number) {
+    setManualSide(Math.min(SHORT_SIDE_MAX, Math.max(SHORT_SIDE_MIN, side)));
+    resetOutcome();
+  }
+
   async function handleBuild() {
     setBuilding(true);
     setBuildError(null);
     try {
-      const result = await buildImageMailZip(images.map((image) => image.file), widthMode);
+      const result = await buildImageMailZip(images.map((image) => image.file), sizeMode === "auto" ? "auto" : manualSide);
       setBuildResult(result);
       setPartKeys(result.parts.map(() => crypto.randomUUID()));
       setPartStatuses(result.parts.map(() => "waiting"));
@@ -388,6 +401,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   }
 
   const partCount = buildResult?.parts.length ?? 0;
+  const totalBytes = buildResult?.parts.reduce((total, part) => total + part.zip.byteLength, 0) ?? 0;
+  const sizeLocked = building || sending;
   const doneCount = partStatuses.filter((status) => status === "done").length;
   const allSent = partCount > 0 && doneCount === partCount;
   const nextPart = partStatuses.findIndex((status) => status !== "done") + 1;
@@ -481,12 +496,24 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       </div>
 
       <div className="imgmail-block">
-        <div className="imgmail-block-head"><h2>短辺</h2><span>縦横のうち短いほうの長さ。3MBを超えたら分割します</span></div>
+        <div className="imgmail-block-head"><h2>短辺</h2><span>縦横のうち短いほうの長さ。1通は4MBまで</span></div>
         <div className="segmented">
-          {WIDTH_PRESETS.map((preset) => (
-            <button key={preset} type="button" className={widthMode === preset ? "active" : ""} onClick={() => { setWidthMode(preset); resetOutcome(); }}>{preset}px</button>
-          ))}
+          <button type="button" className={sizeMode === "auto" ? "active" : ""} aria-pressed={sizeMode === "auto"} disabled={sizeLocked} onClick={() => changeSizeMode("auto")}>自動</button>
+          <button type="button" className={sizeMode === "manual" ? "active" : ""} aria-pressed={sizeMode === "manual"} disabled={sizeLocked} onClick={() => changeSizeMode("manual")}>手動</button>
         </div>
+        {sizeMode === "auto" ? (
+          <p className="helper">1通（4MB）に収まる最大サイズを、ZIP作成時に自動で選びます。</p>
+        ) : (
+          <div className="imgmail-size">
+            <output>{manualSide}<small>px</small></output>
+            <div className="imgmail-size-row">
+              <button type="button" aria-label={`${SHORT_SIDE_STEP}px小さく`} disabled={sizeLocked || manualSide <= SHORT_SIDE_MIN} onClick={() => changeManualSide(manualSide - SHORT_SIDE_STEP)}>−</button>
+              <input type="range" aria-label="短辺" aria-valuetext={`${manualSide}px`} min={SHORT_SIDE_MIN} max={SHORT_SIDE_MAX} step={SHORT_SIDE_STEP} value={manualSide} disabled={sizeLocked} onChange={(event) => changeManualSide(Number(event.target.value))} />
+              <button type="button" aria-label={`${SHORT_SIDE_STEP}px大きく`} disabled={sizeLocked || manualSide >= SHORT_SIDE_MAX} onClick={() => changeManualSide(manualSide + SHORT_SIDE_STEP)}>＋</button>
+            </div>
+            <div className="imgmail-size-ticks" aria-hidden="true"><span>{SHORT_SIDE_MIN}</span><span>{DEFAULT_SHORT_SIDE}</span><span>{SHORT_SIDE_MAX}</span></div>
+          </div>
+        )}
       </div>
 
       <button type="button" className="cta full big" disabled={!canBuild} onClick={handleBuild}>{building ? "作成中…" : "ZIPを作成する"}</button>
@@ -497,10 +524,10 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         <div className="result-card">
           <div className="result-grid">
             <div><small>画像数</small><p>{images.length}枚</p></div>
-            <div><small>短辺</small><p>{buildResult.width}px</p></div>
-            <div><small>通数</small><p>{partCount}通</p></div>
+            <div><small>短辺</small><p>{buildResult.width}px{buildResult.auto ? "（自動）" : ""}</p></div>
+            <div><small>通数・サイズ</small><p>{partCount}通・{formatBytes(totalBytes)}</p></div>
           </div>
-          {partCount > 1 && <div className="result-note"><Info className="ic" aria-hidden="true" />合計が3MBを超えるため、{partCount}通に分けました。1通ずつ順に送信します。</div>}
+          {partCount > 1 && <div className="result-note"><Info className="ic" aria-hidden="true" />合計が4MBを超えるため、{partCount}通に分けました。1通ずつ順に送信します。</div>}
           {partCount > 1 && (
             <div className="parts">
               {buildResult.parts.map((part, index) => (
@@ -540,7 +567,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         )
       )}
 
-      <p className="helper">3MBを超える場合は、3MB以下のZIPに分けて複数のメールで送ります。</p>
+      <p className="helper">4MBを超える場合は、4MB以下のZIPに分けて複数のメールで送ります。</p>
     </div>
     </>
   );

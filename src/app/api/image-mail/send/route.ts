@@ -1,11 +1,11 @@
 import { getCurrentUser } from "@/lib/auth";
 import { sendPartToAide } from "@/lib/image-mail-aide";
 import { json } from "@/lib/internal-auth";
+import { MAX_ZIP_SIZE_BYTES } from "@/lib/image-mail-auto";
 
 export const runtime = "nodejs";
 
 const MAX_TITLE_LENGTH = 200;
-const MAX_ZIP_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_PART_TOTAL = 30;
 // 短辺のpx。選択肢（800/1200/1600）で拒否せず、常識的な範囲の正の整数なら受け付ける（#357）。
 const MAX_WIDTH = 10_000;
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
   const imageCount = Number(form.get("imageCount"));
   const width = Number(form.get("width"));
   const zip = form.get("zip");
-  // 3MBを超えて複数通に分けて送るとき（#332）。無ければ1通だけの送信として扱う。
+  // 4MBを超えて複数通に分けて送るとき（#332）。無ければ1通だけの送信として扱う。
   const partIndex = form.has("partIndex") ? Number(form.get("partIndex")) : 1;
   const partTotal = form.has("partTotal") ? Number(form.get("partTotal")) : 1;
 
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
     return json({ error: "invalid_request", message: "partIndex・partTotalが不正です" }, 400);
   }
   if (!(zip instanceof Blob) || zip.size === 0) return json({ error: "invalid_request", message: "zipファイルが必要です" }, 400);
-  if (zip.size > MAX_ZIP_SIZE_BYTES) return json({ error: "zip_too_large", message: "ZIPサイズが上限（3MB）を超えています" }, 400);
+  if (zip.size > MAX_ZIP_SIZE_BYTES) return json({ error: "zip_too_large", message: "ZIPサイズが上限（4MB）を超えています" }, 400);
 
   const outcome = await sendPartToAide({ title, imageCount, width, idempotencyKey, partIndex, partTotal, zip });
   if (!outcome.ok) return json({ error: outcome.error, message: outcome.message }, outcome.status);

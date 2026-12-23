@@ -411,3 +411,5 @@ ul.history{margin:0;padding:0;display:flex;flex-direction:column}ul.history li{l
   .tab-dock a.active{background:rgba(108,182,255,.16);box-shadow:inset 0 0 0 1px rgba(108,182,255,.2)}
 }
 @media(prefers-reduced-motion:reduce){.tab-dock a{transition:none}}
+/* 画像メールの短辺スライダー（#604） */
+.imgmail-size output{display:block;text-align:center;font-size:26px;font-weight:800;color:var(--ink)}.imgmail-size output small{font-size:13px;color:var(--muted);margin-left:2px}.imgmail-size-row{display:flex;align-items:center;gap:12px}.imgmail-size-row button{width:44px;height:44px;border-radius:50%;border:1px solid var(--teal-line);background:var(--surface);color:var(--accent);font-size:20px;flex:none;cursor:pointer}.imgmail-size-row button:disabled{opacity:.4;cursor:not-allowed}.imgmail-size-row input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--accent)}.imgmail-size-ticks{display:flex;justify-content:space-between;padding:0 56px;font-size:10px;color:var(--muted)}

@@ -2,11 +2,11 @@ import { getCurrentUser } from "@/lib/auth";
 import { getImageMailJobStore } from "@/lib/image-mail-job-store";
 import { isJobRequestTooLarge, type JobPartInput } from "@/lib/image-mail-jobs";
 import { json } from "@/lib/internal-auth";
+import { MAX_ZIP_SIZE_BYTES } from "@/lib/image-mail-auto";
 
 export const runtime = "nodejs";
 
 const MAX_TITLE_LENGTH = 200;
-const MAX_ZIP_SIZE_BYTES = 3 * 1024 * 1024;
 const MAX_PART_TOTAL = 30;
 const MAX_WIDTH = 10_000;
 
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
     ) {
       return json({ error: "invalid_request", message: "partsが不正です" }, 400);
     }
-    if (zip.size > MAX_ZIP_SIZE_BYTES) return json({ error: "zip_too_large", message: "ZIPサイズが上限（3MB）を超えています" }, 400);
+    if (zip.size > MAX_ZIP_SIZE_BYTES) return json({ error: "zip_too_large", message: "ZIPサイズが上限（4MB）を超えています" }, 400);
     parts.push({ partIndex: item.partIndex as number, imageCount: item.imageCount as number, idempotencyKey: item.idempotencyKey.trim(), zip: new Uint8Array(await zip.arrayBuffer()) });
   }
 
