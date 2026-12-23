@@ -95,7 +95,17 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(shareError ? { kind: "error", message: SHARE_ERROR_MESSAGES[shareError] ?? "共有された写真を受け取れませんでした。" } : null);
 
   const captureInputRef = useRef<HTMLInputElement>(null);
-  const pickInputRef = useRef<HTMLInputElement>(null);
+  const libraryInputRef = useRef<HTMLInputElement>(null);
+  const filesInputRef = useRef<HTMLInputElement>(null);
+  // 「写真を追加」で開く、日本語の選択シート。iOSの標準シート（英語表示）を経由しない入口（#602）。
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setPickerOpen(false); };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [pickerOpen]);
 
   // サムネイルは1枚ずつ、画面の描画が落ち着いてから作る。ZIP作成・送信ボタンの操作を邪魔しない（#349）。
   const thumbBusyRef = useRef(false);
@@ -237,7 +247,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
 
   async function handlePick() {
     if (!hasNativePhotos()) {
-      pickInputRef.current?.click();
+      // ブラウザでは日本語の選択シートを開く（iOS標準シートの英語表示を経由しない。#602）
+      setPickerOpen(true);
       return;
     }
     setPicking(true);
@@ -563,7 +574,20 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         )}
         {pickError && <p className="helper" style={{ color: "var(--warn)" }} role="alert">{pickError}</p>}
         <input ref={captureInputRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
-        <input ref={pickInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        {/* 「写真ライブラリから選ぶ」は画像の種類を並べて指定する。対応しない端末では通常の選択へ落ちる */}
+        <input ref={libraryInputRef} type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        <input ref={filesInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        {pickerOpen && (
+          <div className="imgmail-sheet-backdrop" onClick={() => setPickerOpen(false)}>
+            <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
+              <p className="imgmail-sheet-cap">写真を追加する方法</p>
+              <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => { setPickerOpen(false); libraryInputRef.current?.click(); }}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); captureInputRef.current?.click(); }}>写真を撮る<small>背面カメラで撮影して追加</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
+              <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
+            </div>
+          </div>
+        )}
         {images.length > 0 && (
           <>
             <div className="imgmail-thumbs">
