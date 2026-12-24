@@ -11,7 +11,6 @@ export default function SidebarNav() {
   const pathname = usePathname();
   return (
     <>
-      <p className="sidebar-label">WORKSPACE</p>
       <nav>
         {workspaceLinks.map((link) => (
           <Link key={link.href} className={pathname === link.href ? "active" : undefined} href={link.href} title={link.label} aria-label={link.label}>

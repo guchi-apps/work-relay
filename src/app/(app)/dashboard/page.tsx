@@ -50,9 +50,9 @@ function buildHref(query: Query, change: Partial<Query>): string {
 }
 
 function TodayLine({ today }: { today: TodayCollection }) {
-  return <p className="desk-today" aria-label="今日の収集">
-    <span>今日の収集</span>
-    {today.lastRunAt ? <><b>新規 {today.insertedCount}</b>・続報 {today.followUpCount}・統合 {today.mergedCount}・見送り {today.excludedCount}</> : "今日はまだ収集していません"}
+  return <p className="desk-today row-items" aria-label="今日の収集">
+    <span className="ttl">今日の収集</span>
+    {today.lastRunAt ? <><b>新規 {today.insertedCount}</b><span>続報 {today.followUpCount}</span><span>統合 {today.mergedCount}</span><span>見送り {today.excludedCount}</span></> : <span>今日はまだ収集していません</span>}
   </p>;
 }
 
@@ -72,7 +72,7 @@ function Row({ item, businesses, todayRunIds, href, detailHref, selected }: { it
       <span>{businessLabel(businesses, item.business)}</span>
       <span>{item.sourceName}</span>
       {item.importance === "HIGH" && <span className="hi">高</span>}
-      {badge && <span className={`status-pill ${badge}`}>{badge === "new" ? "NEW" : "更新"}</span>}
+      {badge && <span className={`status-pill ${badge}`}>{badge === "new" ? "新着" : "更新"}</span>}
       {item.canonical?.reviewedAt && <span className="status-pill followup">続報</span>}
       <span className="end">{state === "adopted" ? "採用済み" : state === "rejected" ? "不採用" : formatDayWithWeekday(displayDate(item))}</span>
     </span>
@@ -89,7 +89,7 @@ function Reading({ item, businesses, todayRunIds, tab }: { item: TimelineItem; b
       <i className={`biz-dot ${bizClass(businesses, item.business)}`} />{businessLabel(businesses, item.business)}
       <span>{item.sourceName}（{item.isPrimarySource ? "一次情報" : "関連記事"}）</span>
       <span className={stale ? "stale" : undefined} title={stale ? "取り込んだ時点で公開から3日以上たっていた記事です" : undefined}>公開 {formatDayWithWeekday(displayDate(item))}</span>
-      {badge && <span className={`status-pill ${badge}`}>{badge === "new" ? "NEW" : "更新"}</span>}
+      {badge && <span className={`status-pill ${badge}`}>{badge === "new" ? "新着" : "更新"}</span>}
       <span className={`desk-imp ${item.importance === "HIGH" ? "hi" : ""}`}>重要度 {importanceLabels[item.importance]}</span>
     </p>
     {item.canonical?.reviewedAt && <p className="followup-note"><Link href={`/dashboard/articles/${item.canonical.id}`}>{followUpLabel(item.canonical.reviewedAt, item.canonical.title)}</Link></p>}
@@ -146,7 +146,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     <div className="desk-list">
       <header className="desk-head">
         <h1>業界ニュース</h1>
-        <span>{tabLabels[triage]} {counts[triage]}件　·　{lastCollectedAt ? `最終更新 ${formatDateTime(lastCollectedAt)}` : "未登録"}</span>
+        <span className="row-items"><span>{tabLabels[triage]} {counts[triage]}件</span><span>{lastCollectedAt ? `最終更新 ${formatDateTime(lastCollectedAt)}` : "未登録"}</span></span>
       </header>
       <TodayLine today={today} />
       {isPending
@@ -164,7 +164,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             : <label>表示<select name="triage" defaultValue={triage}>{VIEW_OPTIONS.map((option) => <option key={option} value={option}>{tabLabels[option]}（{counts[option]}）</option>)}</select></label>}
           {query.business !== "all" && <input type="hidden" name="business" value={query.business} />}
           {query.view && <input type="hidden" name="view" value={query.view} />}
-          <label>期間<select name="period" defaultValue={periodParam(query.period)}><option value="recent">直近{RECENT_PERIOD_DAYS}日（取り込んだ日）</option>{weekOptions.map((offset) => <option key={offset} value={`w${offset}`}>{offset === 0 ? "今週" : `${-offset}週前`}（{formatWeekLabel(getWeekRange(offset, now))}・公開日）</option>)}</select></label>
+          <label>期間<select name="period" defaultValue={periodParam(query.period)}><option value="recent">直近{RECENT_PERIOD_DAYS}日（取り込んだ日）</option><optgroup label="公開日の週で指定">{weekOptions.map((offset) => <option key={offset} value={`w${offset}`}>{offset === 0 ? "今週" : `${-offset}週前`}（{formatWeekLabel(getWeekRange(offset, now))}）</option>)}</optgroup></select></label>
           <label>重要度<select name="importance" defaultValue={query.importance}><option value="all">すべて</option><option value="high">高</option><option value="medium">中</option><option value="reference">参考</option></select></label>
           <label className="keyword">企業・商品<input name="keyword" placeholder="キーワード" defaultValue={query.keyword} /></label>
           <button type="submit">絞り込む</button>
@@ -172,7 +172,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </details>
       <div className="desk-rows">
         {days.length === 0 ? <div className="no-results">{emptyMessages[triage]}</div> : days.map((day) => <div key={day.key}>
-          <h2 className="desk-day">{dayHeading(day.date, now)}<span>{formatDayWithWeekday(day.date)}・{day.items.length}件</span></h2>
+          <h2 className="desk-day">{dayHeading(day.date, now)}<span>{formatDayWithWeekday(day.date)}</span><span>{day.items.length}件</span></h2>
           {day.items.map((item) => <Row key={item.id} item={item} businesses={businesses} todayRunIds={todayRunIds} href={selectHref(item.id)} detailHref={isPending ? null : articleDetailHref(item.id, "inbox", triage)} selected={item.id === position.selectedId} />)}
         </div>)}
       </div>

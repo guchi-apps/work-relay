@@ -24,13 +24,14 @@ export default function AnalysisStatusStrip({ overview, now = new Date() }: { ov
       <span className="auth-tag">{worker ? (expectedAuth ? `${authModeLabel(worker.codexAuthMode)}認証` : `認証方式 ${authModeLabel(worker.codexAuthMode)}`) : "未接続"}</span>
       <i className="sep" />
       <span>
-        {worker ? `${worker.host} · 最終応答 ${formatElapsed(worker.lastSeenAt, now)}` : "解析を実行するポーラーがまだ接続していません"}
-        {worker && stale ? "（停止中）" : ""}
+        {worker ? worker.host : "解析の実行ホストがまだ接続していません"}
       </span>
+      {worker && <span>最終応答 {formatElapsed(worker.lastSeenAt, now)}{stale ? "（停止中）" : ""}</span>}
       <span className="queue">
-        待ち <b>{overview.queued}</b> 件　·　実行中 <b>{overview.running}</b> 件
-        {overview.authRequired > 0 && <>　·　認証待ち <b>{overview.authRequired}</b> 件</>}
-        {overview.failed > 0 && <>　·　失敗 <b>{overview.failed}</b> 件</>}
+        <span>解析待ち <b>{overview.queued}</b> 件</span>
+        <span>解析中 <b>{overview.running}</b> 件</span>
+        {overview.authRequired > 0 && <span>認証待ち <b>{overview.authRequired}</b> 件</span>}
+        {overview.failed > 0 && <span>失敗 <b>{overview.failed}</b> 件</span>}
       </span>
     </div>
   );

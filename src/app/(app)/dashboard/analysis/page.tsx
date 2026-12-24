@@ -24,11 +24,16 @@ function ItemTitle({ item }: { item: QueueItem }) {
 function ItemMeta({ item, businesses, children }: { item: QueueItem; businesses: BusinessDef[]; children?: React.ReactNode }) {
   return (
     <div className="q-meta">
-      <span>記事</span><span>{relevanceLabel(businesses, item.article.business)}</span>
+      <span>{relevanceLabel(businesses, item.article.business)}</span>
       {children}
       {item.attempt > 1 && <span>試行 {item.attempt}回目</span>}
     </div>
   );
+}
+
+/** 収集の確認内容を、項目名と値の並びで出す。 */
+function SearchList({ label, items, empty = "記録なし" }: { label: string; items: string[]; empty?: string }) {
+  return <p className="row-items"><b>{label}</b>{items.length === 0 ? <span>{empty}</span> : items.map((item, index) => <span key={index}>{item}</span>)}</p>;
 }
 
 /**
@@ -52,8 +57,8 @@ export default async function AnalysisStatusPage() {
   return <section className="content">
     <AutoRefresh seconds={AUTO_REFRESH_SECONDS} />
     <header className="page-header">
-      <div><p className="eyebrow">{ACTIVE_PROVIDER.serviceName.toUpperCase()} ANALYSIS</p><h1>AI解析</h1></div>
-      <span className="q-refresh"><i />{AUTO_REFRESH_SECONDS}秒ごとに自動更新 · {formatSnapshotTime(now)} 時点</span>
+      <div><h1>AI解析</h1></div>
+      <span className="q-refresh"><i /><span className="row-items"><span>{AUTO_REFRESH_SECONDS}秒ごとに自動更新</span><span>{formatSnapshotTime(now)} 時点</span></span></span>
     </header>
     <AnalysisStatusStrip overview={overview} now={now} />
 
@@ -72,14 +77,14 @@ export default async function AnalysisStatusPage() {
         </section>
 
         <section className="q-panel">
-          <div className="q-head"><h2>待ち <span className="q-count">{queued.length}</span></h2><small>上から順に解析します</small></div>
+          <div className="q-head"><h2>解析待ち <span className="q-count">{queued.length}</span></h2><small>上から順に解析します</small></div>
           {queued.length === 0 ? <p className="q-empty">順番を待っている記事はありません。</p> : <ol className="q-rows">
             {queued.map((item, index) => <li className="q-row" key={item.id}>
               <span className={`q-pos ${index === 0 ? "next" : ""}`}>{index + 1}</span>
-              <div><ItemTitle item={item} /><ItemMeta item={item} businesses={businesses}><span>積んだ時刻 {formatClock(item.queuedAt)}</span></ItemMeta></div>
+              <div><ItemTitle item={item} /><ItemMeta item={item} businesses={businesses}><span>依頼した時刻 {formatClock(item.queuedAt)}</span></ItemMeta></div>
               <div className="q-side">
                 {index === 0 && <span className="chip queued">次に解析</span>}
-                <span>{`待ち ${formatDuration(now.getTime() - item.queuedAt.getTime())}`}</span>
+                <span>{`待ち時間 ${formatDuration(now.getTime() - item.queuedAt.getTime())}`}</span>
               </div>
             </li>)}
           </ol>}
@@ -92,10 +97,10 @@ export default async function AnalysisStatusPage() {
               <span className={`chip ${ANALYSIS_STATUS_CLASS[item.status]} q-mark`} aria-hidden="true"><i className="dot" /></span>
               <div>
                 <Link className="q-title" href={`/dashboard/articles/${item.article.id}`}>{item.article.title}</Link>
-                <div className="q-meta"><span>記事</span><span>{relevanceLabel(businesses, item.article.business)}</span>{item.finishedAt && <span>終了 {formatClock(item.finishedAt)}</span>}{item.attempt > 1 && <span>試行 {item.attempt}回目</span>}</div>
+                <div className="q-meta"><span>{relevanceLabel(businesses, item.article.business)}</span>{item.finishedAt && <span>終了 {formatClock(item.finishedAt)}</span>}{item.attempt > 1 && <span>試行 {item.attempt}回目</span>}</div>
               </div>
               <div className="q-side"><span className={`chip ${ANALYSIS_STATUS_CLASS[item.status]}`}>{ANALYSIS_STATUS_LABELS[item.status]}</span></div>
-              <p className="q-fail">{item.failureKind ? FAILURE_KIND_LABELS[item.failureKind] : (item.failureMessage ?? "理由は記録されていません")} — {item.status === "AUTH_REQUIRED" ? `VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてから、記事を開いて「再解析」を押してください` : "記事を開いて「再解析」を押すと積み直せます"}</p>
+              <p className="q-fail">{item.failureKind ? FAILURE_KIND_LABELS[item.failureKind] : (item.failureMessage ?? "理由は記録されていません")}<br />{item.status === "AUTH_REQUIRED" ? `VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてから、記事を開いて「再解析」を押してください` : "記事を開いて「再解析」を押すと、もう一度解析します"}</p>
             </li>)}
           </ol>}
         </section>
@@ -107,7 +112,7 @@ export default async function AnalysisStatusPage() {
               <span className="chip done q-mark" aria-hidden="true"><i className="dot" /></span>
               <div>
                 <Link className="q-title" href={`/dashboard/articles/${item.article.id}`}>{item.article.title}</Link>
-                <div className="q-meta"><span>記事</span><span>{item.relevance === "OUT_OF_SCOPE" ? "対象外と判定" : relevanceLabel(businesses, item.relevance ?? item.article.business)}</span>{item.finishedAt && <span>終了 {formatClock(item.finishedAt)}</span>}</div>
+                <div className="q-meta"><span>{item.relevance === "OUT_OF_SCOPE" ? "対象外と判定" : relevanceLabel(businesses, item.relevance ?? item.article.business)}</span>{item.finishedAt && <span>終了 {formatClock(item.finishedAt)}</span>}</div>
               </div>
               <div className="q-side"><span className="chip done">完了</span>{item.durationMs !== null && <span>所要 {formatDuration(item.durationMs)}</span>}</div>
             </li>)}
@@ -144,14 +149,15 @@ export default async function AnalysisStatusPage() {
               <span>{formatDateTime(job.queuedAt)}</span>
               {job.durationMs !== null && <span>所要 {formatDuration(job.durationMs)}</span>}
             </div>
-            {job.counts && <p className="q-hint">{ACTIVE_PROVIDER.shortLabel}が返した{job.counts.found}件 → 新規 {job.counts.inserted}・統合更新 {job.counts.merged}・既存と重複 {job.counts.duplicate}・上限で除外 {job.counts.excluded}{job.counts.dropped > 0 && `・読めず除外 ${job.counts.dropped}`}</p>}
+            {job.counts && <p className="q-hint row-items"><span>{ACTIVE_PROVIDER.shortLabel}が返した記事 {job.counts.found}件</span><span>新規 {job.counts.inserted}</span><span>統合更新 {job.counts.merged}</span><span>既存と重複 {job.counts.duplicate}</span><span>上限で除外 {job.counts.excluded}</span>{job.counts.dropped > 0 && <span>読めず除外 {job.counts.dropped}</span>}</p>}
             {job.searchReport && <div className="q-hint">
-              <p>確認地域: {job.searchReport.checkedRegions.join("・") || "記録なし"} ／ 情報源: {job.searchReport.checkedSources.join("・") || "記録なし"}</p>
-              <p>検索テーマ: {job.searchReport.checkedThemes.join("・") || "記録なし"}</p>
-              <p>{businesses.map((def) => `${def.shortLabel} ${job.searchReport!.businessCounts.filter((item) => normalizeBusinessKey(businesses, item.business) === def.key).reduce((sum, item) => sum + item.count, 0)}件`).join("・")}・海外 {job.searchReport.overseasCount}件・SNS {job.searchReport.snsCount}件</p>
-              <p>種別: {job.searchReport.informationTypeCounts.map((item) => `${item.informationType} ${item.count}件`).join("・") || "なし"}</p>
+              <SearchList label="確認地域" items={job.searchReport.checkedRegions} />
+              <SearchList label="情報源" items={job.searchReport.checkedSources} />
+              <SearchList label="検索テーマ" items={job.searchReport.checkedThemes} />
+              <SearchList label="事業区分" items={[...businesses.map((def) => `${def.shortLabel} ${job.searchReport!.businessCounts.filter((item) => normalizeBusinessKey(businesses, item.business) === def.key).reduce((sum, item) => sum + item.count, 0)}件`), `海外 ${job.searchReport.overseasCount}件`, `SNS ${job.searchReport.snsCount}件`]} />
+              <SearchList label="種別" items={job.searchReport.informationTypeCounts.map((item) => `${item.informationType} ${item.count}件`)} empty="なし" />
             </div>}
-            {(job.status === "FAILED" || job.status === "AUTH_REQUIRED") && <p className="q-fail">{job.failureKind ? FAILURE_KIND_LABELS[job.failureKind] : (job.failureMessage ?? "理由は記録されていません")}{job.status === "AUTH_REQUIRED" && ` — VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてください`}</p>}
+            {(job.status === "FAILED" || job.status === "AUTH_REQUIRED") && <p className="q-fail">{job.failureKind ? FAILURE_KIND_LABELS[job.failureKind] : (job.failureMessage ?? "理由は記録されていません")}{job.status === "AUTH_REQUIRED" && <><br />{`VPSで${ACTIVE_PROVIDER.serviceName}に再ログインしてください`}</>}</p>}
           </div>)}
           <p className="q-hint">0件でも完了記録を残します。収集件数は採用・不採用を判断するための目安で、関連性の低い情報で埋めません。</p>
         </section>

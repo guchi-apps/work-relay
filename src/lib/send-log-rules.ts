@@ -59,10 +59,13 @@ export function formatBytes(bytes: number): string {
   return bytes >= 1024 * 1024 ? `${(bytes / (1024 * 1024)).toFixed(1)}MB` : `${Math.max(1, Math.round(bytes / 1024))}KB`;
 }
 
-export function describeRow(row: SendLogRow): string {
+export function describeRow(row: SendLogRow): string[] {
   const parts = [formatJstTime(row.createdAt)];
-  if (row.kind === "image" && row.imageCount !== null) parts.push(`${row.imageCount}枚${row.zipBytes !== null ? `・${formatBytes(row.zipBytes)}` : ""}`);
-  return parts.join(" ・ ");
+  if (row.kind === "image" && row.imageCount !== null) {
+    parts.push(`${row.imageCount}枚`);
+    if (row.zipBytes !== null) parts.push(formatBytes(row.zipBytes));
+  }
+  return parts;
 }
 
 /** 冪等キーを`idempotencyKey`列（VARCHAR(191)）に収める。空ならnull（重複抑止の対象外）。 */

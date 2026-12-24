@@ -181,14 +181,14 @@ export function toStringArray(value: Prisma.JsonValue | null): string[] {
 }
 
 /** `extractedMetrics`（項目が増える前提のJSON）を「主な数値・事実」の1行にまとめる。 */
-export function formatMetrics(value: Prisma.JsonValue | null): string | null {
+export function formatMetrics(value: Prisma.JsonValue | null): string[] | null {
   if (value === null || value === undefined) return null;
-  if (Array.isArray(value)) return value.map((item) => String(item)).join(" ／ ") || null;
+  if (Array.isArray(value)) return value.length ? value.map((item) => String(item)) : null;
   if (typeof value === "object") {
     const entries = Object.entries(value).filter(([, item]) => item !== null && item !== undefined);
-    return entries.length ? entries.map(([key, item]) => `${key}: ${String(item)}`).join(" ／ ") : null;
+    return entries.length ? entries.map(([key, item]) => `${key}: ${String(item)}`) : null;
   }
-  return String(value);
+  return [String(value)];
 }
 
 /** 記事メールの送信時に、画面から渡された記事IDでDBを引き直す。本文はブラウザの値ではなくこれで組み立てる。 */

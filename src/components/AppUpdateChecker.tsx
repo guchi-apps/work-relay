@@ -19,7 +19,7 @@ type AppUpdateCheckerProps = {
  *
  * issue-deckの同名コンポーネントと異なり、バックグラウンド復帰時の自動リロードは
  * 行わない。`/dashboard/image-mail`は画像選択・件名入力という未保存状態を持つ画面のため、
- * 気づかないうちにリロードされると入力が消える。更新は必ず「更新する」ボタン経由にする。
+ * 気づかないうちにリロードされると入力が消える。更新は必ず「再読み込みして更新」ボタン経由にする。
  */
 export default function AppUpdateChecker({ currentVersion }: AppUpdateCheckerProps) {
   const [updateAvailable, setUpdateAvailable] = useState(false);
@@ -68,7 +68,7 @@ export default function AppUpdateChecker({ currentVersion }: AppUpdateCheckerPro
           window.location.reload();
         }}
       >
-        更新する
+        再読み込みして更新
       </button>
     </div>
   );

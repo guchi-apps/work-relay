@@ -49,9 +49,8 @@ export default async function SharePage({ searchParams }: { searchParams: Promis
       </Link>
       <header className="page-header">
         <div>
-          <p className="eyebrow">SHARED FROM OTHER APPS</p>
           <h1>{heading}</h1>
-          <p className="lead">他のアプリの共有メニューから受け取りました。新着記事に追加すると、そのまま社用メールに送れます。</p>
+          <p className="lead">他のアプリの共有メニューから受け取りました。業界ニュースに追加すると、そのまま社用メールに送れます。</p>
         </div>
         <div className="top-actions">
           <HeaderUserMenu />

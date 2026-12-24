@@ -77,7 +77,7 @@ export default function AnalysisReviewForm({ articleId, businesses, relevance, i
         <span>メモ（任意）</span>
         <textarea rows={3} value={form.note} maxLength={500} placeholder="判断の理由を残せます" onChange={(event) => setForm({ ...form, note: event.target.value })} />
       </label>
-      <button className="cta full" type="submit" disabled={pending}>確定して保存</button>
+      <button className="cta full" type="submit" disabled={pending}>判定を確定する</button>
       {saved && <p className="review-saved">確定しました。</p>}
       {error && <p className="ai-error">{error}</p>}
       <p className="review-note">確定してもAIの生成内容は上書きされません。表示と週報の候補には確定した内容が使われます。</p>

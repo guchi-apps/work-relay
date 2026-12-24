@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import TextMailBlock from "@/components/TextMailBlock";
+import { ANALYSIS_STATUS_LABELS } from "@/lib/analysis-display";
 import { TRIAGE_LABELS, type TriageState } from "@/lib/triage";
 
 export type ExistingArticleView = {
@@ -31,8 +32,6 @@ type Props = {
 type Business = string;
 type Saved = { outcome: "created" | "duplicate"; article: ExistingArticleView };
 
-const ANALYSIS_LABELS: Record<string, string> = { QUEUED: "解析待ち", RUNNING: "解析中", COMPLETED: "解析済み", FAILED: "解析失敗", AUTH_REQUIRED: "解析停止中" };
-
 function hostOf(url: string): string {
   try {
     return new URL(url).hostname.replace(/^www\./, "");
@@ -46,7 +45,7 @@ function formatJstDate(iso: string): string {
 }
 
 function ArticleStatusChip({ article }: { article: ExistingArticleView }) {
-  const label = article.analysisStatus ? ANALYSIS_LABELS[article.analysisStatus] ?? article.analysisStatus : TRIAGE_LABELS[article.triage];
+  const label = article.analysisStatus ? ANALYSIS_STATUS_LABELS[article.analysisStatus as keyof typeof ANALYSIS_STATUS_LABELS] ?? article.analysisStatus : TRIAGE_LABELS[article.triage];
   return <span className="share-chip">{label}</span>;
 }
 
@@ -137,7 +136,7 @@ export default function SharePanel({ businesses, url, text, defaultTitle, existi
           <div className="success-banner">
             <div className="dot"><Check className="ic" aria-hidden="true" /></div>
             <div>
-              <p>新着記事に追加しました</p>
+              <p>業界ニュースに追加しました</p>
               <small>AI解析を待っています。解析前でも、登録時の要約でメールに送れます</small>
             </div>
           </div>
@@ -145,7 +144,7 @@ export default function SharePanel({ businesses, url, text, defaultTitle, existi
           <div className="share-note">
             <span className="share-note-mark" aria-hidden="true">!</span>
             <div>
-              <p><strong>この記事はすでに新着記事にあります</strong></p>
+              <p><strong>この記事はすでに業界ニュースにあります</strong></p>
               <p>{formatJstDate(saved.article.collectedAtIso)}に登録済みです。重ねて追加はしません。</p>
             </div>
           </div>
@@ -155,7 +154,7 @@ export default function SharePanel({ businesses, url, text, defaultTitle, existi
           {source}
         </div>
         <div className="share-actions">
-          <Link className="cta full big" href={saved.article.pickPath}>この記事をメールで送る</Link>
+          <Link className="cta full big" href={saved.article.pickPath}>この記事を社用メールに送る</Link>
           <Link className="cta ghost full big" href={`/dashboard/articles/${saved.article.id}`}>記事の詳細を開く</Link>
         </div>
       </div>
@@ -171,12 +170,12 @@ export default function SharePanel({ businesses, url, text, defaultTitle, existi
         {source}
       </div>
       <div className="imgmail-block">
-        <div className="imgmail-block-head"><h2>タイトル</h2><span>新着記事での見出しになります</span></div>
+        <div className="imgmail-block-head"><h2>タイトル</h2><span>業界ニュースでの見出しになります</span></div>
         <input id="share-title" className="imgmail-title-input" type="text" value={title} maxLength={200} onChange={(event) => setTitle(event.target.value)} placeholder="記事のタイトル" />
       </div>
       <div className="imgmail-block">
-        <div className="imgmail-block-head"><h2>事業</h2><span>AI解析で見直されることがあります</span></div>
-        <div className="segmented" role="radiogroup" aria-label="事業">
+        <div className="imgmail-block-head"><h2>事業区分</h2><span>AI解析で見直されることがあります</span></div>
+        <div className="segmented" role="radiogroup" aria-label="事業区分">
           {businesses.map((def) => (
             <button key={def.key} type="button" role="radio" aria-checked={business === def.key} className={business === def.key ? "active" : ""} onClick={() => setBusiness(def.key)}>{def.shortLabel}</button>
           ))}
@@ -184,10 +183,10 @@ export default function SharePanel({ businesses, url, text, defaultTitle, existi
       </div>
       {error && <p className="helper" style={{ color: "var(--warn)" }}>{error}</p>}
       <div className="share-actions">
-        <button type="button" className="cta full big" disabled={!canSubmit} onClick={() => submit("add")}>{busy === "add" ? "追加中…" : "新着記事に追加する"}</button>
-        <button type="button" className="cta ghost full big" disabled={!canSubmit} onClick={() => submit("add_send")}>{busy === "add_send" ? "追加中…" : "追加して、メールで送る"}</button>
+        <button type="button" className="cta full big" disabled={!canSubmit} onClick={() => submit("add")}>{busy === "add" ? "追加中…" : "業界ニュースに追加する"}</button>
+        <button type="button" className="cta ghost full big" disabled={!canSubmit} onClick={() => submit("add_send")}>{busy === "add_send" ? "追加中…" : "追加して、社用メールに送る"}</button>
       </div>
-      {business === null && <p className="helper">事業を選ぶと追加できます。</p>}
+      {business === null && <p className="helper">事業区分を選ぶと追加できます。</p>}
     </div>
   );
 }

@@ -29,7 +29,7 @@ type Props = {
  * 新着記事画面・業界ニュース画面・記事詳細画面から1件ずつ呼ぶ。
  *
  * **採用・不採用は1タップで確定する**（#451）。それぞれの右の「▾」を押したときだけ根拠（任意）の
- * 入力欄が開き、「採用として送信」「不採用として送信」で保存する。入力した根拠は`reviewNote`
+ * 入力欄が開き、「根拠を付けて採用にする」「根拠を付けて不採用にする」で保存する。入力した根拠は`reviewNote`
  * （記事詳細画面の「メモ」欄と共用）に保存され、収集ジョブが次回の検索・判定基準を自動修正する際の
  * 参考にする（`src/lib/collection-search.ts`）。
  */
@@ -87,12 +87,12 @@ export default function TriageActions({ articleId, state, showDetailLink = true,
         </button>
         <button className={`btn reject tri-more ${state === "rejected" ? "on" : ""}`} type="button" disabled={disabled} aria-expanded={openFor === "reject"} aria-label="不採用の根拠を入力する" onClick={() => toggleOption("reject")}>{openFor === "reject" ? <ChevronUp className="ic" aria-hidden="true" /> : <ChevronDown className="ic" aria-hidden="true" />}</button>
       </span>
-      {showDetailLink && <Link className="btn quiet detail" href={`/dashboard/articles/${articleId}`}>詳細</Link>}
+      {showDetailLink && <Link className="btn quiet detail" href={`/dashboard/articles/${articleId}`}>詳細を見る</Link>}
       {openFor && (
         <span className="tri-reason">
           <textarea className="tri-reason-input" rows={2} maxLength={500} placeholder={`${label}の根拠（任意）`} aria-label={`${label}の根拠`} value={reason} disabled={disabled} onChange={(event) => setReason(event.target.value)} />
           <span className="tri-reason-buttons">
-            <button className={`btn ${openFor}`} type="button" disabled={disabled} onClick={() => void decide(openFor, reason)}>{label}として送信</button>
+            <button className={`btn ${openFor}`} type="button" disabled={disabled} onClick={() => void decide(openFor, reason)}>根拠を付けて{label}にする</button>
             <button className="btn quiet" type="button" disabled={disabled} onClick={() => { setOpenFor(null); setReason(""); }}>キャンセル</button>
           </span>
         </span>

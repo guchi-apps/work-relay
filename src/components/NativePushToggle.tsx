@@ -110,7 +110,7 @@ export default function NativePushToggle() {
               もう一度登録する
             </button>
             <button type="button" className="logout-btn" disabled={busy} onClick={disable}>
-              オフにする
+              通知をオフにする
             </button>
           </span>
         </>
@@ -120,10 +120,10 @@ export default function NativePushToggle() {
           <p className="email">このiPhoneで通知を受け取っています</p>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="logout-btn" disabled={busy} onClick={sendTest}>
-              テスト通知
+              テスト通知を送る
             </button>
             <button type="button" className="logout-btn" disabled={busy} onClick={disable}>
-              オフにする
+              通知をオフにする
             </button>
           </span>
         </div>

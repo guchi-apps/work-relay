@@ -13,7 +13,6 @@ function HeaderSkeleton({ breadcrumb = false, ctaWidth }: { breadcrumb?: boolean
       {breadcrumb && <Bar width={130} height={11} className="sk-breadcrumb" />}
       <header className="page-header">
         <div>
-          <Bar width={110} height={10} className="sk-eyebrow" />
           <Bar width={190} height={22} className="sk-title" />
         </div>
         {ctaWidth !== undefined && <Bar width={ctaWidth} height={34} className="sk-cta" />}
