@@ -30,7 +30,7 @@ describe("写真送信ジョブ（#495）", () => {
   it("全通を順に送り、完了を通知してZIPを解放する", async () => {
     const order: number[] = [];
     const { store, notified } = setup(async (i) => (order.push(i), { ok: true }));
-    const created = store.create({ title: "現場", width: 1200, partTotal: 2, parts: [part(1), part(2)] });
+    const created = store.create({ title: "散歩", width: 1200, partTotal: 2, parts: [part(1), part(2)] });
     assert.deepEqual(created, { ok: true, id: "job-1" });
     await store.idle();
     assert.deepEqual(order, [1, 2]);
@@ -47,7 +47,7 @@ describe("写真送信ジョブ（#495）", () => {
       order.push(i);
       return i === 2 ? { ok: false, message: "AIDEが400" } : { ok: true };
     });
-    store.create({ title: "現場", width: 1200, partTotal: 3, parts: [part(1), part(2), part(3)] });
+    store.create({ title: "散歩", width: 1200, partTotal: 3, parts: [part(1), part(2), part(3)] });
     await store.idle();
     assert.deepEqual(order, [1, 2]);
     const snapshot = store.get("job-1");

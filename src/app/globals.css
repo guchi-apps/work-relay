@@ -413,3 +413,11 @@ ul.history{margin:0;padding:0;display:flex;flex-direction:column}ul.history li{l
 @media(prefers-reduced-motion:reduce){.tab-dock a{transition:none}}
 /* 画像メールの短辺スライダー（#604） */
 .imgmail-size output{display:block;text-align:center;font-size:26px;font-weight:800;color:var(--ink)}.imgmail-size output small{font-size:13px;color:var(--muted);margin-left:2px}.imgmail-size-row{display:flex;align-items:center;gap:12px}.imgmail-size-row button{width:44px;height:44px;border-radius:50%;border:1px solid var(--teal-line);background:var(--surface);color:var(--accent);font-size:20px;flex:none;cursor:pointer}.imgmail-size-row button:disabled{opacity:.4;cursor:not-allowed}.imgmail-size-row input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--accent)}.imgmail-size-ticks{display:flex;justify-content:space-between;padding:0 56px;font-size:10px;color:var(--muted)}
+.imgmail-sheet-backdrop{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+.imgmail-sheet{width:100%;max-width:420px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px;display:flex;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.imgmail-sheet-cap{margin:0;padding:10px 12px 6px;font-size:12px;color:var(--muted)}
+.imgmail-sheet-option{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;border:0;background:transparent;color:var(--ink);font:600 15px inherit;text-align:left;padding:14px 12px;border-radius:10px;cursor:pointer}
+.imgmail-sheet-option+.imgmail-sheet-option{border-top:1px solid var(--line)}
+.imgmail-sheet-option small{font-size:12px;font-weight:400;color:var(--muted)}
+.imgmail-sheet-option:focus-visible,.imgmail-sheet-cancel:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.imgmail-sheet-cancel{margin-top:6px;border:0;border-radius:10px;padding:13px;background:var(--page);color:var(--ink);font:600 15px inherit;cursor:pointer}

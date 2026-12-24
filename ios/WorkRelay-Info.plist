@@ -4,6 +4,8 @@
 <dict>
 	<key>NSCameraUsageDescription</key>
 	<string>写真を撮ってメールで送るためにカメラを使います。</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>メールで送り終えた写真を、写真ライブラリから削除するために使います。</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
