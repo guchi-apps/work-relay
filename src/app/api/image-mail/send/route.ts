@@ -7,7 +7,7 @@ export const runtime = "nodejs";
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_PART_TOTAL = 30;
-// 短辺のpx。選択肢（800/1200/1600）で拒否せず、常識的な範囲の正の整数なら受け付ける（#357）。
+// 短辺のpx。画面で選べる範囲（`SHORT_SIDE_MIN`〜`SHORT_SIDE_MAX`）で拒否せず、常識的な範囲の正の整数なら受け付ける（#357）。
 const MAX_WIDTH = 10_000;
 
 /**
