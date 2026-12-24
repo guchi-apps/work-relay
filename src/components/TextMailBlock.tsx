@@ -146,7 +146,7 @@ export default function TextMailBlock({ text: initialText, defaultSubjectBody = 
       )}
       <p className="dest-note">宛先・BCCは設定済みの社用アドレス固定です（画面からは変更できません）。同じ内容を続けて押しても二重には送りません。</p>
       <button type="button" className="cta full big" disabled={!canSend} onClick={() => void send()}>
-        {busy ? "送信中…" : "この内容で送信する"}
+        {busy ? "送信中…" : "社用メールに送る"}
       </button>
       {result &&
         (result.ok ? (

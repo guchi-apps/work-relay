@@ -35,7 +35,7 @@ export default function ArticleMailButton({ article, businesses, defaultOpen = f
   return (
     <>
       <button type="button" className="btn-mail" onClick={() => setOpen(true)}>
-        <Mail className="ic" aria-hidden="true" />メールで送る
+        <Mail className="ic" aria-hidden="true" />社用メールに送る
       </button>
       {open && <MailSheet article={article} businesses={businesses} onClose={() => setOpen(false)} />}
     </>
@@ -97,9 +97,9 @@ function MailSheet({ article, businesses, onClose }: { article: NewsMailArticleD
   return (
     <div className="mail-sheet-root">
       <div className="mail-scrim" onClick={onClose} />
-      <div className="mail-sheet" role="dialog" aria-modal="true" aria-label="この記事をメールで送る">
+      <div className="mail-sheet" role="dialog" aria-modal="true" aria-label="この記事を社用メールに送る">
         <div className="mail-sheet-head">
-          <h2>この記事をメールで送る</h2>
+          <h2>この記事を社用メールに送る</h2>
           <button ref={closeRef} type="button" className="btn" onClick={onClose}>
             <X className="ic" aria-hidden="true" />閉じる
           </button>
@@ -170,7 +170,7 @@ function MailSheet({ article, businesses, onClose }: { article: NewsMailArticleD
           ))}
 
         <button type="button" className="cta full big" disabled={!canSend} onClick={() => void send()}>
-          {busy ? "送信中…" : result?.ok ? "送信済み" : "この内容で送信する"}
+          {busy ? "送信中…" : result?.ok ? "送信済み" : "社用メールに送る"}
         </button>
       </div>
     </div>

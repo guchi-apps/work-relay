@@ -513,7 +513,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
 
   const sendLabel = sending
     ? partCount > 1 ? `${Math.max(nextPart, 1)}/${partCount}を送信中…` : "送信中…"
-    : partCount > 1 ? (doneCount > 0 ? `${nextPart}/${partCount}から送信を再開する` : `${partCount}通に分けて送信する`) : "この内容で送信する";
+    : partCount > 1 ? (doneCount > 0 ? `${nextPart}/${partCount}から送信を再開する` : `${partCount}通に分けて社用メールに送る`) : "社用メールに送る";
 
   // 送信が終わった画面では結果の下に、開き直した画面では上に出す。
   const deletionPanel = (deleteNotice || (deletion && deletion.status !== "sending")) && (
@@ -659,7 +659,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
           <div className="result-grid">
             <div><small>画像数</small><p>{images.length}枚</p></div>
             <div><small>短辺</small><p>{buildResult.width}px{buildResult.auto ? "（自動）" : ""}</p></div>
-            <div><small>通数・サイズ</small><p>{partCount}通・{formatBytes(totalBytes)}</p></div>
+            <div><small>通数</small><p>{partCount}通</p></div>
+            <div><small>合計サイズ</small><p>{formatBytes(totalBytes)}</p></div>
           </div>
           {partCount > 1 && <div className="result-note"><Info className="ic" aria-hidden="true" />合計が4MBを超えるため、{partCount}通に分けました。1通ずつ順に送信します。</div>}
           {partCount > 1 && (
@@ -667,7 +668,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
               {buildResult.parts.map((part, index) => (
                 <div key={index} className="part">
                   <b>{index + 1}/{partCount}</b>
-                  <span>{part.imageCount}枚　{formatBytes(part.zip.byteLength)}</span>
+                  <span className="row-items"><span>{part.imageCount}枚</span><span>{formatBytes(part.zip.byteLength)}</span></span>
                   <span className={`badge ${partStatuses[index] ?? "waiting"}`}>{PART_STATUS_LABELS[partStatuses[index] ?? "waiting"]}</span>
                 </div>
               ))}

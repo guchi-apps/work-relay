@@ -42,14 +42,14 @@ function ProposalDiff({ proposal, busy, onApply, onDiscard }: { proposal: Policy
         <p className="policy-quote">{auto ? proposal.instruction : `あなたの指示：${proposal.instruction}`}</p>
         {proposal.explanation && <p className="policy-why">{proposal.explanation}</p>}
         <div className="policy-diff">
-          <h3>判定基準 {changed ? <span><b className="a">緑＝追加</b>／<b className="d">赤＝削除</b></span> : <span>変更なし</span>}</h3>
+          <h3>判定基準 {changed ? <span><b className="a">緑は追加</b><b className="d">赤は削除</b></span> : <span>変更なし</span>}</h3>
           <p className="diff-text">{segments.map((segment, index) => segment.type === "insert" ? <ins key={index}>{segment.text}</ins> : segment.type === "delete" ? <del key={index}>{segment.text}</del> : <span key={index}>{segment.text}</span>)}</p>
         </div>
         <div className="policy-actions">
-          {changed && <button className="cta" type="button" disabled={busy} onClick={onApply}>{busy ? "登録しています…" : "この差分で登録し直す"}</button>}
-          <button className="cta ghost" type="button" disabled={busy} onClick={onDiscard}>{changed ? "破棄する" : "閉じる"}</button>
+          {changed && <button className="cta" type="button" disabled={busy} onClick={onApply}>{busy ? "登録しています…" : "この内容で判定基準を登録"}</button>}
+          <button className="cta ghost" type="button" disabled={busy} onClick={onDiscard}>{changed ? "調整案を破棄" : "閉じる"}</button>
         </div>
-        <p className="policy-after">{changed ? "登録し直すと、次の収集（RSS・AI収集とも）から新しい判定基準で集めます。" : "AIはいまの判定基準のままでよいと判断しました。"}</p>
+        <p className="policy-after">{changed ? "登録すると、次の収集から新しい判定基準で集めます。" : "AIはいまの判定基準のままでよいと判断しました。"}</p>
       </div>
     </section>
   );
@@ -187,8 +187,8 @@ function BusinessPolicyCard({ business, label, scope, excludeKeywords, policy: i
           <textarea id={`policy-text-${business}`} className="policy-editor-text" value={draft} maxLength={POLICY_MAX_LENGTH} onChange={(event) => setDraft(event.target.value)} />
           <p className="policy-help">採用したい記事・採用しない記事を文章で書きます。特定の語を含む記事を外したいときも、その語と理由を書いてください（例:「『ポストシーズン』など野球の話題は採用しない」）。</p>
           <div className="policy-actions">
-            <button className="cta" type="button" disabled={saving || draft.trim() === "" || draft.trim() === policy} onClick={savePolicy}>{saving ? "保存しています…" : "保存する"}</button>
-            <button className="cta ghost" type="button" disabled={saving} onClick={() => setDraft(null)}>やめる</button>
+            <button className="cta" type="button" disabled={saving || draft.trim() === "" || draft.trim() === policy} onClick={savePolicy}>{saving ? "保存しています…" : "判定基準を保存"}</button>
+            <button className="cta ghost" type="button" disabled={saving} onClick={() => setDraft(null)}>編集をやめる</button>
           </div>
         </div>
       )}

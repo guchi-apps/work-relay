@@ -34,8 +34,8 @@ test("dayHeading: 今日・昨日・それ以前", () => {
 
 test("describeRow/formatBytes: 写真は枚数とサイズを添える", () => {
   assert.equal(formatBytes(1_800_000), "1.7MB");
-  assert.equal(describeRow(row("2026-12-01T05:32:00Z", { kind: "image", imageCount: 12, zipBytes: 1_800_000 })), "14:32 ・ 12枚・1.7MB");
-  assert.equal(describeRow(row("2026-12-01T05:32:00Z")), "14:32");
+  assert.deepEqual(describeRow(row("2026-12-01T05:32:00Z", { kind: "image", imageCount: 12, zipBytes: 1_800_000 })), ["14:32", "12枚", "1.7MB"]);
+  assert.deepEqual(describeRow(row("2026-12-01T05:32:00Z")), ["14:32"]);
 });
 
 test("normalizeIdempotencyKey: 空はnull・前後の空白は除き191字に収める", async () => {

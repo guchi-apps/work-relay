@@ -23,7 +23,7 @@ export default async function SettingsPage() {
     proposal: proposals[def.key] ?? null,
   }));
 
-  return <section className="content"><Link className="breadcrumb" href="/dashboard">‹　業界ニュースへ戻る</Link><header className="page-header"><div><p className="eyebrow">SETTINGS</p><h1>設定</h1><p className="lead">アカウント情報の確認と、アプリの更新履歴をまとめて確認できます。</p></div></header>
+  return <section className="content"><Link className="breadcrumb" href="/dashboard">‹　業界ニュースへ戻る</Link><header className="page-header"><div><h1>設定</h1><p className="lead">アカウント情報の確認と、アプリの更新履歴をまとめて確認できます。</p></div></header>
     <CollectionSearchSettings businesses={businesses} />
     <PushToggle />
     <div className="settings-card">

@@ -19,9 +19,8 @@ export default async function MemoPage() {
       </Link>
       <header className="page-header">
         <div>
-          <p className="eyebrow">SEND TO EMAIL</p>
           <h1>メモを社用メールに送る</h1>
-          <p className="lead">思いついたことを書いて、AIDE経由で社用メールへ即時送信します。メモはワークリレーには保存されません。</p>
+          <p className="lead">思いついたことを書いて、社用メールへすぐに送ります。メモはワークリレーには保存されません。</p>
         </div>
         <div className="top-actions">
           <HeaderUserMenu />
