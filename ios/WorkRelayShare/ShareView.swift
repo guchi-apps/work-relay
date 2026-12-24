@@ -26,12 +26,14 @@ final class ShareModel: ObservableObject {
     func load(items: [NSExtensionItem]) async {
         replacesPending = ShareStore.load()
         var loaded = await ShareContentLoader.load(from: items)
+        guard !Task.isCancelled else { return }
 
         // 縮小後の合計が10MBを超えるときは、1段小さくして1回だけ作り直す
         if loaded.totalBytes > ShareLimits.maxTotalBytes {
             let photos = loaded.photos
             let smaller = await Task.detached { photos.compactMap { PhotoShrinker.shrink(data: $0, maxPixel: 1200, quality: 0.6) } }.value
             if smaller.count == loaded.photos.count { loaded.photos = smaller }
+            guard !Task.isCancelled else { return }
         }
 
         content = loaded
@@ -40,14 +42,23 @@ final class ShareModel: ObservableObject {
             phase = .unsupported
         } else if loaded.totalBytes > ShareLimits.maxTotalBytes {
             phase = .tooLarge
+        } else if canSkipConfirmation {
+            confirm()
         } else {
             phase = .ready
         }
     }
 
+    /// 写真だけで、先に知らせることが無ければ、確認画面を挟まずにアプリを開く（#605）。
+    /// タイトルはアプリの「画像を送る」で入力できる。前回分の置き換え・一部の写真が渡らない場合は確認を出す
+    private var canSkipConfirmation: Bool {
+        !content.photos.isEmpty && content.url == nil && replacesPending == nil
+            && content.droppedPhotos == 0 && content.unreadableItems == 0
+    }
+
     func confirm() {
         do {
-            _ = try ShareStore.save(title: title, text: content.text, url: content.url, photos: content.photos)
+            _ = try ShareStore.save(title: title, text: content.text, url: content.url, photos: content.photos, photoSources: content.photoSources)
             phase = .saved
             onOpenApp()
         } catch {

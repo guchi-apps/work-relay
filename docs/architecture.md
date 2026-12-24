@@ -565,6 +565,22 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
 - 画像・ZIPはRoute Handler側でもメモリ上のFormDataのまま中継するだけで、ディスク・DBへは
   一切書き込んでいない（受け入れ条件「画像は送信後も保存されない」に対応）
 
+### 送信した写真を端末から削除する（#603）
+
+iOSアプリだけの機能。送信を確認できた写真を、写真ライブラリから削除する（iOSの写真アプリに「アーカイブ」は無い）。
+Webの`<input type="file">`は元の写真を指せないので、`ios/WorkRelay/PhotoBridge.swift`が`workrelayPhotos`
+（`src/lib/native-photos.ts`）で写真の選択と削除を受ける。対応前のアプリ・ブラウザは従来の`<input>`のまま。
+
+- **アプリ内で選んだ写真**: `PHPickerViewController(photoLibrary: .shared())`の`assetIdentifier`で指す。選択に許可は
+  要らず、許可は削除のときに求める。画像は短辺1600px以上を保ってJPEGで渡す（画面の「短辺」は拡大しないため）
+- **写真アプリから共有した写真**: 共有シートは識別子を渡さないので、拡張が撮影日時（EXIF）と画素数を控え、
+  削除時に**ちょうど1枚に絞れた写真だけ**を消す。アクセスが「限定」のときは照合しない（見える範囲で1枚でも
+  別の写真になりうる）。撮影日時の無い画像は対象外
+- **削除の確認はiOSが必ず出す。** 照合が外れていても、サムネイルを見てやめられる
+- 削除対象は送信ジョブの番号と一緒に`localStorage`へ控える。開き直して成功が分かればボタンを出し、
+  ジョブが消えて（10分・再起動）結果が分からなければ、本人がGmailで確かめて押す。自動で削除するのは
+  画面を開いたまま送信を確認できたときだけ
+
 ## 共有メニュー・ショートカットからの受け取り（#144）
 
 他のアプリから写真・記事を渡す受け口は`POST /api/share/inbox`の1つだけで、Androidの
@@ -1148,11 +1164,12 @@ Supabaseセッションを**一度限りのコード**でWebViewへ渡す（Yote
 iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・記事のURL・文章をショートカット無しで渡す。受け口は既存の
 `POST /api/share/inbox`のまま（写真は20枚・合計10MB・10分・サーバーのメモリにだけ置く、は不変）。
 
-1. **拡張**（`ios/WorkRelayShare/`）は確認画面を出すだけで、**何も送信しない**。写真は1枚ずつ長辺1600px・JPEG・メタデータ無し
+1. **拡張**（`ios/WorkRelayShare/`）は内容を端末へ渡すだけで、**何も送信しない**。写真は1枚ずつ長辺1600px・JPEG・メタデータ無し
    （撮影場所を外す）に縮め、合計が10MBを超えるときだけ1200px・品質0.6で作り直す。それでも超えるときは渡さずに理由を出す
-2. 確認後、**App Group**（`group.com.gucchii.workrelay`）の共有コンテナへ保存し（`ios/Shared/ShareStore.swift`。同時に1件。
+2. 写真だけのときは確認画面を挟まず（#605。前回分の置き換え・20枚超・読み込めない項目があるとき、記事のURL・文章は確認を出す）、
+   **App Group**（`group.com.gucchii.workrelay`）の共有コンテナへ保存し（`ios/Shared/ShareStore.swift`。同時に1件。
    新しい共有で置き換わる旨は拡張が出す）、`workrelay://share`でアプリを開く。**開く公開APIが拡張には無い**ため、レスポンダチェーンの
-   `UIApplication`へ`openURL:options:completionHandler:`を送る。開けなくても、アプリが前面になるたびに保存分を取り込む
+   `UIApplication`へ`openURL:options:completionHandler:`を送る。開けたら共有シートを閉じる。開けなくても、アプリが前面になるたびに保存分を取り込む
 3. **アプリ**（`ShareImporter.swift`）が、WKWebViewのセッションCookieで`POST /api/share/inbox`（`Accept: application/json`）へ渡し、返った
    `openUrl`（「画像を送る」「共有された記事／文章」）をWebViewで開く。**トークンは新設せず、`SHARE_SHORTCUT_TOKEN`も使わない**
    （`Authorization`を付けないのでサーバーはセッション認証になる。`acceptsJson()`で、リダイレクトではなくJSON・401を返す）。
