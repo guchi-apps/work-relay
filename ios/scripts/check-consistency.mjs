@@ -109,6 +109,11 @@ export function checkConsistency() {
   if (!read("ios/WorkRelayShare-Info.plist").includes("com.apple.share-services")) {
     problems.push("WorkRelayShare-Info.plist が共有拡張（com.apple.share-services）になっていません");
   }
+  // アプリを開く相手はセレクタの有無で探さない。手前の UIScene にも同名のメソッドがあり、型の違う引数で拡張が落ちる（#617）
+  const shareController = read("ios/WorkRelayShare/ShareViewController.swift").replace(/\/\/.*$/gm, "");
+  if (!shareController.includes("as? UIApplication") || /openURL:options:/.test(shareController)) {
+    problems.push("ShareViewController.swift が UIApplication を型で探してアプリを開いていません（共有拡張が落ちる）");
+  }
   const swiftFiles = Number(shareStore.match(/maxFiles = (\d+)/)?.[1]);
   const tsFiles = Number(shareInbox.match(/SHARE_INBOX_MAX_FILES = (\d+)/)?.[1]);
   if (!swiftFiles || swiftFiles !== tsFiles) problems.push(`共有できる写真の枚数が一致しません: Swift=${swiftFiles} / TS=${tsFiles}`);
