@@ -163,6 +163,13 @@ AndroidのWeb Share Targetは従来どおり使えます（[docs/share-shortcut.
 - **`@Published`・`ObservableObject`を使うSwiftファイルには`import Combine`が要る**（#361）。プロジェクトが
   `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES`のため`import SwiftUI`経由では見えず、アーカイブが
   `missing import of defining module 'Combine'`で落ちる。subpc・CIではSwiftをコンパイルできないので、`check-consistency.mjs`が検査する
+- **拡張からアプリを開く相手は`UIApplication`を型で探す**（#617）。セレクタ`openURL:options:completionHandler:`は`UIScene`にもあり、
+  `responds(to:)`で探すとそちらへ辞書を渡して`universalLinksOnly: unrecognized selector`で落ちる。ビルドは通り、写真は保存済みなので
+  「アプリが開かないだけ」に見える。`check-consistency.mjs`が検査する
+- **共有の動作はシミュレータでも確かめられる**（#617）。`CODE_SIGN_IDENTITY=-`で署名してビルド・インストールし（`CODE_SIGNING_ALLOWED=NO`だと
+  App Groupが付かない）、XCUITestで写真アプリ（`com.apple.mobileslideshow`）を操作して、アプリが`.runningForeground`になるかを見る。
+  落ちたときの記録は`~/Library/Logs/DiagnosticReports/WorkRelayShare-*.ips`。`xcodebuild test`には`-collect-test-diagnostics never`を
+  付ける（付けないと失敗時の診断収集で10分ほど待つ）
 - 失敗時の動き: ログイン切れは内容を端末に残してログイン後に続きから取り込む／通信失敗はやり直しか破棄／上限超過・24時間超過は破棄して理由を表示
 
 ### 実機確認（TestFlightのビルドで）

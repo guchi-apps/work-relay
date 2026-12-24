@@ -1179,7 +1179,8 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 2. 写真だけのときは確認画面を挟まず（#605。前回分の置き換え・20枚超・読み込めない項目があるとき、記事のURL・文章は確認を出す）、
    **App Group**（`group.com.gucchii.workrelay`）の共有コンテナへ保存し（`ios/Shared/ShareStore.swift`。同時に1件。
    新しい共有で置き換わる旨は拡張が出す）、`workrelay://share`でアプリを開く。**開く公開APIが拡張には無い**ため、レスポンダチェーンの
-   `UIApplication`へ`openURL:options:completionHandler:`を送る。開けたら共有シートを閉じる。開けなくても、アプリが前面になるたびに保存分を取り込む
+   `UIApplication`を**型で探して**`open(_:options:completionHandler:)`を呼ぶ。開けたら共有シートを閉じる。開けなくても、アプリが前面になるたびに保存分を取り込む。
+   `responds(to:)`でセレクタの有無から探すと、手前の`UIScene`（同じセレクタでオプションの型が違う）に当たり、保存した直後に拡張が例外で落ちる（#617）
 3. **アプリ**（`ShareImporter.swift`）が、WKWebViewのセッションCookieで`POST /api/share/inbox`（`Accept: application/json`）へ渡し、返った
    `openUrl`（「画像を送る」「共有された記事／文章」）をWebViewで開く。**トークンは新設せず、`SHARE_SHORTCUT_TOKEN`も使わない**
    （`Authorization`を付けないのでサーバーはセッション認証になる。`acceptsJson()`で、リダイレクトではなくJSON・401を返す）。
