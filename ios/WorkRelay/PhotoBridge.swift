@@ -15,7 +15,7 @@ final class PhotoBridge: NSObject {
     static let messageName = "workrelayPhotos"
 
     /// Webへ渡す写真の短辺。画面で選べる最大値（`WIDTH_PRESETS`）以上にする
-    private static let shortSide = 1600
+    private static let shortSide = 1800
     private static let sharedKey = "sharedPhotoRefs"
 
     weak var webView: WKWebView?

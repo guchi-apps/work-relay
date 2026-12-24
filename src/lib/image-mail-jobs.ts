@@ -12,7 +12,7 @@
  * Prismaをimportしないため`node --test`から直接読める（送信・通知は呼び出し側から差し込む）。
  */
 
-/** 1件のジョブに載せるZIPの合計。3MB×4通。 */
+/** 1件のジョブに載せるZIPの合計。4MB×3通。 */
 export const IMAGE_MAIL_JOB_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 /** 1回のリクエスト本文の上限。ZIPの合計に、multipartの余白とメタデータを足した値。 */
 export const IMAGE_MAIL_JOB_MAX_REQUEST_BYTES = IMAGE_MAIL_JOB_MAX_TOTAL_BYTES + 1024 * 1024;
