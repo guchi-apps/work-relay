@@ -21,7 +21,7 @@ test("取りやめ・許可なし・限定アクセスはやり直せるよう�
 });
 
 test("控えは形が崩れていれば使わない", () => {
-  const value = { jobId: "job-1", title: "点検", refs: [{ kind: "asset", id: "a" }], status: "sent" };
+  const value = { jobId: "job-1", title: "散歩", refs: [{ kind: "asset", id: "a" }], status: "sent" };
   assert.deepEqual(parsePendingDeletion(JSON.stringify(value)), value);
   assert.equal(parsePendingDeletion(null), null);
   assert.equal(parsePendingDeletion("{"), null);

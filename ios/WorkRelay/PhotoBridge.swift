@@ -14,7 +14,7 @@ final class PhotoBridge: NSObject {
     /// Web側が `window.webkit.messageHandlers.<name>` で呼ぶ名前。`native-photos.ts` と揃える
     static let messageName = "workrelayPhotos"
 
-    /// Webへ渡す写真の短辺。画面で選べる最大値（`WIDTH_PRESETS`）以上にする
+    /// Webへ渡す写真の短辺。画面で選べる最大値（`src/lib/image-mail-auto.ts` の `SHORT_SIDE_MAX`）以上にする
     private static let shortSide = 1800
     private static let sharedKey = "sharedPhotoRefs"
 
