@@ -27,10 +27,10 @@ const photo = (bytes = 10): SharedFile => ({ name: "a.jpg", type: "image/jpeg", 
 describe("putShareEntry / takeShareEntry", () => {
   it("置いた写真は一度だけ取り出せる", () => {
     const store = new Map<string, ShareInboxEntry>();
-    const put = putShareEntry(store, { title: " 現場 ", files: [photo(), photo()] }, 0, "x");
+    const put = putShareEntry(store, { title: " 散歩 ", files: [photo(), photo()] }, 0, "x");
     assert.deepEqual(put, { ok: true, id: "x", count: 2 });
     const taken = takeShareEntry(store, "x", 1);
-    assert.equal(taken?.title, "現場");
+    assert.equal(taken?.title, "散歩");
     assert.equal(taken?.files.length, 2);
     assert.equal(takeShareEntry(store, "x", 2), null);
   });
@@ -106,11 +106,11 @@ describe("putShareEntry（batchでまとめる。#163）", () => {
   it("同じbatchの写真は1つの置き場へ追記し、合計の枚数を返す", () => {
     const store = new Map<string, ShareInboxEntry>();
     assert.deepEqual(putShareEntry(store, { title: "", files: [photo()], batch: "b1" }, 0, "x"), { ok: true, id: "x", count: 1 });
-    assert.deepEqual(putShareEntry(store, { title: "現場", files: [photo()], batch: "b1" }, 1, "y"), { ok: true, id: "x", count: 2 });
+    assert.deepEqual(putShareEntry(store, { title: "散歩", files: [photo()], batch: "b1" }, 1, "y"), { ok: true, id: "x", count: 2 });
     assert.equal(store.size, 1);
     const taken = takeShareEntry(store, "x", 2);
     assert.equal(taken?.files.length, 2);
-    assert.equal(taken?.title, "現場");
+    assert.equal(taken?.title, "散歩");
   });
 
   it("タイトルは最初に入っていたものを優先する", () => {

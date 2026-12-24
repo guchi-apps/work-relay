@@ -151,6 +151,9 @@ final class PhotoBridge: NSObject {
             Date(timeIntervalSince1970: takenAt - 1) as NSDate,
             Date(timeIntervalSince1970: takenAt + 2) as NSDate
         )
+        // 連写の代表以外・非表示の写真も候補に入れる。元の写真が検索から漏れると、別の写真が唯一の候補になる
+        options.includeAllBurstAssets = true
+        options.includeHiddenAssets = true
         var found: [PHAsset] = []
         PHAsset.fetchAssets(with: .image, options: options).enumerateObjects { asset, _, _ in
             // 元ファイルは回転前の画素数を持つことがあるので、縦横は入れ替わりを許す

@@ -15,6 +15,6 @@ describe("buildImageMailZipFileName", () => {
 
   it("1桁の月日は0埋めする", () => {
     const now = new Date("2026-01-05T00:00:00Z"); // JSTで2026-01-05 09:00
-    assert.equal(buildImageMailZipFileName("現場点検", now), "260105 現場点検.zip");
+    assert.equal(buildImageMailZipFileName("散歩の記録", now), "260105 散歩の記録.zip");
   });
 });

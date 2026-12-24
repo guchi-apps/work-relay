@@ -74,6 +74,11 @@ export async function nativeSharedRefs(shareId: string): Promise<PhotoRef[]> {
   return (await call<{ refs: PhotoRef[] }>({ action: "sharedRefs", shareId })).refs;
 }
 
+/** 削除を試せる写真が1枚でもあるか。`unknown`だけなら許可を求めても何も消せない */
+export function hasDeletableRef(refs: PhotoRef[]): boolean {
+  return refs.some((ref) => ref.kind !== "unknown");
+}
+
 export function deleteNativePhotos(refs: PhotoRef[]): Promise<DeleteResult> {
   return call<DeleteResult>({ action: "delete", refs });
 }

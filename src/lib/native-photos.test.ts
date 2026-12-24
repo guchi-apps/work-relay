@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeBase64, describeDeleteResult, parsePendingDeletion } from "./native-photos.ts";
+import { decodeBase64, describeDeleteResult, hasDeletableRef, parsePendingDeletion } from "./native-photos.ts";
 
 test("base64をバイト列に戻す", () => {
   assert.deepEqual([...decodeBase64("/9j/4A==")], [0xff, 0xd8, 0xff, 0xe0]);
@@ -27,4 +27,10 @@ test("控えは形が崩れていれば使わない", () => {
   assert.equal(parsePendingDeletion("{"), null);
   assert.equal(parsePendingDeletion(JSON.stringify({ ...value, refs: [] })), null);
   assert.equal(parsePendingDeletion(JSON.stringify({ ...value, status: "done" })), null);
+});
+
+test("手がかりが無い写真だけなら削除の対象にしない", () => {
+  assert.equal(hasDeletableRef([]), false);
+  assert.equal(hasDeletableRef([{ kind: "unknown" }, { kind: "unknown" }]), false);
+  assert.equal(hasDeletableRef([{ kind: "unknown" }, { kind: "asset", id: "a" }]), true);
 });
