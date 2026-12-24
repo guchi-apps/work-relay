@@ -61,9 +61,8 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
     {shouldAutoAnalyze(origin, status, triage) && <AutoAnalyzeOnOpen articleId={article.id} />}
     <header className="page-header">
       <div>
-        <p className="eyebrow">ARTICLE</p>
         <h1>{article.title}</h1>
-        <p className="lead">{formatDate(article.publishedAt ?? article.occurredAt ?? article.collectedAt)}　·　{article.sourceName}　·　{article.isPrimarySource ? "一次情報" : "関連記事"}</p>
+        <p className="lead row-items"><span>{formatDate(article.publishedAt ?? article.occurredAt ?? article.collectedAt)}</span><span>{article.sourceName}</span><span>{article.isPrimarySource ? "一次情報" : "関連記事"}</span></p>
       </div>
       <div className="top-actions"><ArticleMailButton article={toNewsMailArticleDto(article)} businesses={businesses} defaultOpen={openMail} /><HeaderUserMenu /></div>
     </header>
@@ -84,11 +83,11 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
           <div className="panel-head">
             <div>
               <h2>AI解析結果</h2>
-              <p className="sub">
-                {ACTIVE_PROVIDER.serviceName}（VPS上の {ACTIVE_PROVIDER.label}）
-                {analysis ? `　·　${formatDateTime(analysis.createdAt)} 完了` : ""}
-                {analysis?.durationMs ? `　·　所要 ${Math.round(analysis.durationMs / 1000)}秒` : ""}
-                {job ? `　·　実行 ${job.attempt}回目` : ""}
+              <p className="sub row-items">
+                <span>{ACTIVE_PROVIDER.serviceName}（{ACTIVE_PROVIDER.label}）</span>
+                {analysis && <span>{formatDateTime(analysis.createdAt)} 完了</span>}
+                {analysis?.durationMs ? <span>所要 {Math.round(analysis.durationMs / 1000)}秒</span> : null}
+                {job && <span>実行 {job.attempt}回目</span>}
               </p>
             </div>
             <span className={`chip ${status ? ANALYSIS_STATUS_CLASS[status] : "queued"}`}>{status ? ANALYSIS_STATUS_LABELS[status] : "未解析"}</span>
@@ -105,12 +104,12 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
           {job && status === "COMPLETED" && job.failureMessage && <p className="ai-hint">{job.failureMessage}</p>}
 
           {!analysis ? (
-            <p className="body-text">まだ解析されていません。「AI解析」を押すとVPS上の{ACTIVE_PROVIDER.label}が{ACTIVE_PROVIDER.authModeLabel}で解析します。</p>
+            <p className="body-text">まだ解析されていません。「AI解析」を押すと{ACTIVE_PROVIDER.label}が{ACTIVE_PROVIDER.authModeLabel}で解析します。</p>
           ) : <>
             <div className={`verdict-box ${analysis.relevance === "OUT_OF_SCOPE" ? "out" : ""}`}>
               <div className="verdict-line">
                 <strong>{relevanceLabel(businesses, analysis.relevance)}</strong>
-                <span className={`by ${reviewed ? "human" : "ai"}`}>{reviewed ? "人が確定済み" : "AI判定"}</span>
+                <span className={`by ${reviewed ? "human" : "ai"}`}>{reviewed ? "確定済み" : "AI判定"}</span>
                 <span className="conf">信頼度 {formatConfidence(analysis.confidence)}</span>
                 <span className="conf-bar"><i style={{ width: `${Math.round(analysis.confidence * 100)}%` }} /></span>
               </div>
@@ -120,8 +119,8 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
 
             <dl className="kv">
               <dt>発表日</dt><dd>{analysis.announcedOn ? formatDate(analysis.announcedOn) : "—"}</dd>
-              <dt>対象地域・国</dt><dd>{regions.length ? regions.join("／") : "—"}</dd>
-              <dt>主要数値</dt><dd>{formatMetrics(analysis.metrics) ?? "—"}</dd>
+              <dt>対象地域・国</dt><dd>{regions.length ? <span className="row-items">{regions.map((region) => <span key={region}>{region}</span>)}</span> : "—"}</dd>
+              <dt>主要数値</dt><dd>{formatMetrics(analysis.metrics)?.map((metric, index) => <div key={index}>{metric}</div>) ?? "—"}</dd>
               <dt>AI重要度</dt><dd>{IMPORTANCE_LABELS[analysis.importance]}</dd>
             </dl>
 
@@ -169,9 +168,11 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
             {article.analysisJobs.map((entry) => <li key={entry.id}>
               <time>{formatDateTime(entry.finishedAt ?? entry.startedAt ?? entry.queuedAt)}</time>
               <span>
-                {ANALYSIS_STATUS_LABELS[entry.status]}
-                {entry.failureKind ? `　·　${FAILURE_KIND_LABELS[entry.failureKind]}` : ""}
-                {entry.requestedBy ? `　·　要求 ${entry.requestedBy}` : ""}
+                <span className="row-items">
+                  <span>{ANALYSIS_STATUS_LABELS[entry.status]}</span>
+                  {entry.failureKind && <span>{FAILURE_KIND_LABELS[entry.failureKind]}</span>}
+                  {entry.requestedBy && <span>依頼者 {entry.requestedBy}</span>}
+                </span>
               </span>
             </li>)}
           </ul>}
@@ -181,21 +182,24 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
       <aside className="detail-side">
         {decided && <section className="side-panel detail-actions">{actions}</section>}
         <details className="side-panel accordion">
-          <summary><h2>人による確定</h2></summary>
+          <summary><h2>判定の確定</h2></summary>
           <AnalysisReviewForm articleId={article.id} businesses={businesses} relevance={currentRelevance} importance={article.importance} weeklyCandidate={article.weeklyCandidate} note={article.reviewNote} />
           {reviewed && <div className="diff">
-            <p><b>人が確定した内容</b></p>
-            事業区分　{relevanceLabel(businesses, currentRelevance)}{analysis && analysis.relevance !== currentRelevance ? `（AIの判定は ${relevanceLabel(businesses, analysis.relevance)}）` : ""}<br />
-            重要度　{IMPORTANCE_LABELS[article.importance]}{analysis && analysis.importance !== article.importance ? `（AIの判定は ${IMPORTANCE_LABELS[analysis.importance]}）` : ""}<br />
-            仕分け　{article.weeklyCandidate ? "採用（週報の候補に含める）" : "不採用"}<br />
-            {article.reviewedBy ?? "不明"} · {article.reviewedAt ? formatDateTime(article.reviewedAt) : ""}
+            <p><b>確定した内容</b></p>
+            <dl className="kv narrow">
+              <dt>事業区分</dt><dd>{relevanceLabel(businesses, currentRelevance)}{analysis && analysis.relevance !== currentRelevance ? `（AIの判定は ${relevanceLabel(businesses, analysis.relevance)}）` : ""}</dd>
+              <dt>重要度</dt><dd>{IMPORTANCE_LABELS[article.importance]}{analysis && analysis.importance !== article.importance ? `（AIの判定は ${IMPORTANCE_LABELS[analysis.importance]}）` : ""}</dd>
+              <dt>採否</dt><dd>{article.weeklyCandidate ? "採用（週報の候補に含める）" : "不採用"}</dd>
+              <dt>確定者</dt><dd>{article.reviewedBy ?? "不明"}</dd>
+              <dt>確定日時</dt><dd>{article.reviewedAt ? formatDateTime(article.reviewedAt) : "—"}</dd>
+            </dl>
           </div>}
         </details>
 
         <details className="side-panel accordion">
           <summary><h2>実行環境</h2></summary>
           <dl className="kv narrow">
-            <dt>実行役</dt><dd>{overview.worker ? `${overview.worker.host} の ${ACTIVE_PROVIDER.label}` : "未接続"}</dd>
+            <dt>実行ホスト</dt><dd>{overview.worker ? `${overview.worker.host} の ${ACTIVE_PROVIDER.label}` : "未接続"}</dd>
             <dt>認証方式</dt><dd>{authModeLabel(overview.worker?.codexAuthMode)}<br /><span className="conf">APIキー認証は使いません</span></dd>
             <dt>最終応答</dt><dd>{overview.worker ? formatElapsed(overview.worker.lastSeenAt) : "—"}</dd>
           </dl>

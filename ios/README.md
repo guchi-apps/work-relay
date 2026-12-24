@@ -104,12 +104,13 @@ iOSの写真アプリに「アーカイブ」は無いため削除にしてお�
 
 ### 実機確認（TestFlightのビルドで）
 
-- [ ] 「写真を追加」で標準の写真選択が開き、複数枚を選ぶと画面に並ぶ（選ぶだけでは許可を求められない）
+- [ ] 「写真を追加」→「写真ライブラリから選ぶ」で標準の写真選択が開き、複数枚を選ぶと画面に並ぶ（選ぶだけでは許可を求められない）
 - [ ] 送信が成功すると、写真へのアクセス許可（初回）とiOSの削除確認が出て、削除すると「最近削除した項目」へ移る
 - [ ] 確認で「許可しない（削除しない）」を選ぶと端末に残り、「端末の写真を削除」からやり直せる
 - [ ] 写真アプリから共有した写真も、同じ写真が削除確認に出る（別の写真が出ないこと）。編集した写真・他アプリで保存した写真・スクリーンショットは、特定できた枚数を確かめる
 - [ ] 送信中にアプリを終了し、開き直して「画像を送る」を開くと削除のボタンが出る
 - [ ] アクセスを「限定」「なし」にしても、写真の選択と送信は通る
+- [ ] 「写真を追加」→「ファイルから選ぶ」で、ファイルアプリの写真を追加できる
 
 ## 仕組み（ログインの引き継ぎ）
 
@@ -144,7 +145,7 @@ iOSの写真アプリに「アーカイブ」は無いため削除にしてお�
 ## 共有拡張（Share Extension、#318）
 
 共有シートの「workRelay」から写真（最大20枚・合計10MB）・記事のURL・文章を渡せます。拡張は端末へ保存してアプリを開くだけで、
-**何も送信しません**。写真だけのときは確認画面を挟まずに開きます（#605）。記事のURL・文章と、前回分の置き換え・20枚超・
+**何も送信しません**。写真だけのときは確認画面を挟まずに開きます（#605）。記事のURL・文章（写真と一緒の場合も含む）と、前回分の置き換え・20枚超・
 読み込めない項目がある場合は、確認画面を出します。アプリが開くと保存分を取り込み、既存の「画像を送る」「共有された記事／文章」を開きます（送信は本人が押す）。
 仕組みは[docs/architecture.md](../docs/architecture.md)の「共有メニュー（Share Extension）からの取り込み」。ショートカット・Safari・
 AndroidのWeb Share Targetは従来どおり使えます（[docs/share-shortcut.md](../docs/share-shortcut.md)）。
@@ -162,6 +163,13 @@ AndroidのWeb Share Targetは従来どおり使えます（[docs/share-shortcut.
 - **`@Published`・`ObservableObject`を使うSwiftファイルには`import Combine`が要る**（#361）。プロジェクトが
   `SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES`のため`import SwiftUI`経由では見えず、アーカイブが
   `missing import of defining module 'Combine'`で落ちる。subpc・CIではSwiftをコンパイルできないので、`check-consistency.mjs`が検査する
+- **拡張からアプリを開く相手は`UIApplication`を型で探す**（#617）。セレクタ`openURL:options:completionHandler:`は`UIScene`にもあり、
+  `responds(to:)`で探すとそちらへ辞書を渡して`universalLinksOnly: unrecognized selector`で落ちる。ビルドは通り、写真は保存済みなので
+  「アプリが開かないだけ」に見える。`check-consistency.mjs`が検査する
+- **共有の動作はシミュレータでも確かめられる**（#617）。`CODE_SIGN_IDENTITY=-`で署名してビルド・インストールし（`CODE_SIGNING_ALLOWED=NO`だと
+  App Groupが付かない）、XCUITestで写真アプリ（`com.apple.mobileslideshow`）を操作して、アプリが`.runningForeground`になるかを見る。
+  落ちたときの記録は`~/Library/Logs/DiagnosticReports/WorkRelayShare-*.ips`。`xcodebuild test`には`-collect-test-diagnostics never`を
+  付ける（付けないと失敗時の診断収集で10分ほど待つ）
 - 失敗時の動き: ログイン切れは内容を端末に残してログイン後に続きから取り込む／通信失敗はやり直しか破棄／上限超過・24時間超過は破棄して理由を表示
 
 ### 実機確認（TestFlightのビルドで）

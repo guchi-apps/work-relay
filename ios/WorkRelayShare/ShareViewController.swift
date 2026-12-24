@@ -32,21 +32,18 @@ final class ShareViewController: UIViewController {
         loading = Task { await model.load(items: items) }
     }
 
-    /// 共有拡張から本体アプリを開く。公開APIが無いため、レスポンダチェーンの `UIApplication` に
-    /// `openURL:options:completionHandler:` を送る。開けたら共有シートを閉じる。開けなくても内容は保存済みで、
-    /// アプリが前面に来たときに取り込む（画面は「渡しました」のまま残し、手で開くよう案内する）
+    /// 共有拡張から本体アプリを開く。公開APIが無いため、レスポンダチェーンの `UIApplication` を使う。
+    /// **セレクタの有無ではなく型で探す。** 手前の `UIScene` にも同名の `openURL:options:completionHandler:` があり、
+    /// オプションの型が違うため、そちらへ送ると拡張が落ちる（#617）。
+    /// 開けたら共有シートを閉じる。開けなくても内容は保存済みで、アプリが前面に来たときに取り込む
+    /// （画面は「渡しました」のまま残し、手で開くよう案内する）
     private func openHostApp(_ url: URL) {
-        let selector = NSSelectorFromString("openURL:options:completionHandler:")
         var responder: UIResponder? = self
         while let current = responder {
-            if current.responds(to: selector) {
-                typealias Completion = @convention(block) (Bool) -> Void
-                typealias OpenFunction = @convention(c) (AnyObject, Selector, URL, [UIApplication.OpenExternalURLOptionsKey: Any], Completion?) -> Void
-                let function = unsafeBitCast(current.method(for: selector), to: OpenFunction.self)
-                let completion: Completion = { [weak self] opened in
+            if let application = current as? UIApplication {
+                application.open(url, options: [:]) { [weak self] opened in
                     if opened { self?.extensionContext?.completeRequest(returningItems: nil) }
                 }
-                function(current, selector, url, [:], completion)
                 return
             }
             responder = current.next

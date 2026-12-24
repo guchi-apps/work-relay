@@ -4,8 +4,9 @@ import { Check, Inbox, Camera, ImagePlus, Info, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
-import { DEFAULT_WIDTH, WIDTH_PRESETS, buildImageMailZip, type ImageMailZipResult, type WidthPreset } from "@/lib/image-mail-client";
-import { deleteNativePhotos, describeDeleteResult, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
+import { buildImageMailZip, type ImageMailZipResult } from "@/lib/image-mail-client";
+import { DEFAULT_SHORT_SIDE, SHORT_SIDE_MAX, SHORT_SIDE_MIN, SHORT_SIDE_STEP } from "@/lib/image-mail-auto";
+import { deleteNativePhotos, describeDeleteResult, hasDeletableRef, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
 
 type ShareNotice = { kind: "received"; count: number } | { kind: "error"; message: string };
 
@@ -71,7 +72,9 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [images, setImages] = useState<SelectedImage[]>([]);
   // 共有メニューから開いたとき、サーバーの一時領域から写真を受け取っている間。
   const [receiving, setReceiving] = useState(Boolean(sharedId));
-  const [widthMode, setWidthMode] = useState<WidthPreset>(DEFAULT_WIDTH);
+  // 短辺は「自動」か、手動のスライダーの値（#604）。
+  const [sizeMode, setSizeMode] = useState<"auto" | "manual">("auto");
+  const [manualSide, setManualSide] = useState(DEFAULT_SHORT_SIDE);
   const [building, setBuilding] = useState(false);
   const [buildError, setBuildError] = useState<string | null>(null);
   const [buildResult, setBuildResult] = useState<ImageMailZipResult | null>(null);
@@ -97,7 +100,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const captureInputRef = useRef<HTMLInputElement>(null);
   const libraryInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
-  // 「写真を追加」で開く、日本語の選択シート。iOSの標準シート（英語表示）を経由しない入口（#602）。
+  // 「写真を追加」で開く、日本語の選択シート（#602）。iOSアプリでも同じシートから選び方を分ける（#613）。
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -245,10 +248,11 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     }
   }
 
-  async function handlePick() {
+  // 「写真ライブラリから選ぶ」。iOSアプリは標準の写真選択を開く（送信後に削除できる指し方が得られる。#603）
+  async function pickFromLibrary() {
+    setPickerOpen(false);
     if (!hasNativePhotos()) {
-      // ブラウザでは日本語の選択シートを開く（iOS標準シートの英語表示を経由しない。#602）
-      setPickerOpen(true);
+      libraryInputRef.current?.click();
       return;
     }
     setPicking(true);
@@ -293,11 +297,21 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     resetOutcome();
   }
 
+  function changeSizeMode(mode: "auto" | "manual") {
+    setSizeMode(mode);
+    resetOutcome();
+  }
+
+  function changeManualSide(side: number) {
+    setManualSide(Math.min(SHORT_SIDE_MAX, Math.max(SHORT_SIDE_MIN, side)));
+    resetOutcome();
+  }
+
   async function handleBuild() {
     setBuilding(true);
     setBuildError(null);
     try {
-      const result = await buildImageMailZip(images.map((image) => image.file), widthMode);
+      const result = await buildImageMailZip(images.map((image) => image.file), sizeMode === "auto" ? "auto" : manualSide);
       setBuildResult(result);
       setPartKeys(result.parts.map(() => crypto.randomUUID()));
       setPartStatuses(result.parts.map(() => "waiting"));
@@ -410,7 +424,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     updateDeletion(null);
     // 写真を増減するとZIPを作り直すので、ここにある写真が送る内容と一致する。
     const refs = hasNativePhotos() ? images.flatMap((image) => (image.ref ? [image.ref] : [])) : [];
-    const target: PendingDeletion | null = refs.length > 0 ? { jobId: null, title: title.trim(), refs, status: "sending" } : null;
+    // 手がかりが1枚も無ければ、削除のための許可を求めない（#613）
+    const target: PendingDeletion | null = hasDeletableRef(refs) ? { jobId: null, title: title.trim(), refs, status: "sending" } : null;
     // 送信を確認できたら、続けてiOSの削除確認を出す。
     const deleteSent = () => {
       if (!target) return;
@@ -486,6 +501,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   }
 
   const partCount = buildResult?.parts.length ?? 0;
+  const totalBytes = buildResult?.parts.reduce((total, part) => total + part.zip.byteLength, 0) ?? 0;
+  const sizeLocked = building || sending;
   const doneCount = partStatuses.filter((status) => status === "done").length;
   const allSent = partCount > 0 && doneCount === partCount;
   const nextPart = partStatuses.findIndex((status) => status !== "done") + 1;
@@ -496,7 +513,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
 
   const sendLabel = sending
     ? partCount > 1 ? `${Math.max(nextPart, 1)}/${partCount}を送信中…` : "送信中…"
-    : partCount > 1 ? (doneCount > 0 ? `${nextPart}/${partCount}から送信を再開する` : `${partCount}通に分けて送信する`) : "この内容で送信する";
+    : partCount > 1 ? (doneCount > 0 ? `${nextPart}/${partCount}から送信を再開する` : `${partCount}通に分けて社用メールに送る`) : "社用メールに送る";
 
   // 送信が終わった画面では結果の下に、開き直した画面では上に出す。
   const deletionPanel = (deleteNotice || (deletion && deletion.status !== "sending")) && (
@@ -553,7 +570,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             setTitle(event.target.value);
             resetOutcome();
           }}
-          placeholder="例）〇〇現場 定例点検"
+          placeholder="例）週末の記録"
           maxLength={200}
         />
       </div>
@@ -562,7 +579,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         <div className="imgmail-block-head"><h2>写真</h2><span>{images.length}枚選択中</span></div>
         <div className="imgmail-add">
           <button type="button" className="cta" disabled={loadingPhotos} onClick={() => captureInputRef.current?.click()}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
-          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => void handlePick()}>
+          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => setPickerOpen(true)}>
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
         </div>
@@ -574,14 +591,14 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         )}
         {pickError && <p className="helper" style={{ color: "var(--warn)" }} role="alert">{pickError}</p>}
         <input ref={captureInputRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
-        {/* 「写真ライブラリから選ぶ」は画像の種類を並べて指定する。対応しない端末では通常の選択へ落ちる */}
-        <input ref={libraryInputRef} type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        {/* 「写真ライブラリから選ぶ」（ブラウザ）。HEICは並べない（並べるとiOS SafariがJPEGへ変換せず渡すことがある） */}
+        <input ref={libraryInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         <input ref={filesInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         {pickerOpen && (
           <div className="imgmail-sheet-backdrop" onClick={() => setPickerOpen(false)}>
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
-              <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => { setPickerOpen(false); libraryInputRef.current?.click(); }}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
+              <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); captureInputRef.current?.click(); }}>写真を撮る<small>背面カメラで撮影して追加</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
@@ -613,12 +630,24 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       </div>
 
       <div className="imgmail-block">
-        <div className="imgmail-block-head"><h2>短辺</h2><span>縦横のうち短いほうの長さ。3MBを超えたら分割します</span></div>
+        <div className="imgmail-block-head"><h2>短辺</h2><span>縦横のうち短いほうの長さ。1通は4MBまで</span></div>
         <div className="segmented">
-          {WIDTH_PRESETS.map((preset) => (
-            <button key={preset} type="button" className={widthMode === preset ? "active" : ""} onClick={() => { setWidthMode(preset); resetOutcome(); }}>{preset}px</button>
-          ))}
+          <button type="button" className={sizeMode === "auto" ? "active" : ""} aria-pressed={sizeMode === "auto"} disabled={sizeLocked} onClick={() => changeSizeMode("auto")}>自動</button>
+          <button type="button" className={sizeMode === "manual" ? "active" : ""} aria-pressed={sizeMode === "manual"} disabled={sizeLocked} onClick={() => changeSizeMode("manual")}>手動</button>
         </div>
+        {sizeMode === "auto" ? (
+          <p className="helper">1通（4MB）に収まる最大サイズを、ZIP作成時に自動で選びます。</p>
+        ) : (
+          <div className="imgmail-size">
+            <output>{manualSide}<small>px</small></output>
+            <div className="imgmail-size-row">
+              <button type="button" aria-label={`${SHORT_SIDE_STEP}px小さく`} disabled={sizeLocked || manualSide <= SHORT_SIDE_MIN} onClick={() => changeManualSide(manualSide - SHORT_SIDE_STEP)}>−</button>
+              <input type="range" aria-label="短辺" aria-valuetext={`${manualSide}px`} min={SHORT_SIDE_MIN} max={SHORT_SIDE_MAX} step={SHORT_SIDE_STEP} value={manualSide} disabled={sizeLocked} onChange={(event) => changeManualSide(Number(event.target.value))} />
+              <button type="button" aria-label={`${SHORT_SIDE_STEP}px大きく`} disabled={sizeLocked || manualSide >= SHORT_SIDE_MAX} onClick={() => changeManualSide(manualSide + SHORT_SIDE_STEP)}>＋</button>
+            </div>
+            <div className="imgmail-size-ticks" aria-hidden="true"><span>{SHORT_SIDE_MIN}</span><span>{DEFAULT_SHORT_SIDE}</span><span>{SHORT_SIDE_MAX}</span></div>
+          </div>
+        )}
       </div>
 
       <button type="button" className="cta full big" disabled={!canBuild} onClick={handleBuild}>{building ? "作成中…" : "ZIPを作成する"}</button>
@@ -629,16 +658,17 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         <div className="result-card">
           <div className="result-grid">
             <div><small>画像数</small><p>{images.length}枚</p></div>
-            <div><small>短辺</small><p>{buildResult.width}px</p></div>
+            <div><small>短辺</small><p>{buildResult.width}px{buildResult.auto ? "（自動）" : ""}</p></div>
             <div><small>通数</small><p>{partCount}通</p></div>
+            <div><small>合計サイズ</small><p>{formatBytes(totalBytes)}</p></div>
           </div>
-          {partCount > 1 && <div className="result-note"><Info className="ic" aria-hidden="true" />合計が3MBを超えるため、{partCount}通に分けました。1通ずつ順に送信します。</div>}
+          {partCount > 1 && <div className="result-note"><Info className="ic" aria-hidden="true" />合計が4MBを超えるため、{partCount}通に分けました。1通ずつ順に送信します。</div>}
           {partCount > 1 && (
             <div className="parts">
               {buildResult.parts.map((part, index) => (
                 <div key={index} className="part">
                   <b>{index + 1}/{partCount}</b>
-                  <span>{part.imageCount}枚　{formatBytes(part.zip.byteLength)}</span>
+                  <span className="row-items"><span>{part.imageCount}枚</span><span>{formatBytes(part.zip.byteLength)}</span></span>
                   <span className={`badge ${partStatuses[index] ?? "waiting"}`}>{PART_STATUS_LABELS[partStatuses[index] ?? "waiting"]}</span>
                 </div>
               ))}
@@ -674,7 +704,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
 
       {sendResult && deletionPanel}
 
-      <p className="helper">3MBを超える場合は、3MB以下のZIPに分けて複数のメールで送ります。</p>
+      <p className="helper">4MBを超える場合は、4MB以下のZIPに分けて複数のメールで送ります。</p>
     </div>
     </>
   );

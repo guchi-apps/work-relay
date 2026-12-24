@@ -55,7 +55,7 @@ export default function ArticleAnalysisBlock({
         )}
         {analysis && <span className="verdict">{relevanceLabel(businesses, analysis.relevance)}</span>}
         {analysis && <span className="conf">信頼度 {formatConfidence(analysis.confidence)}</span>}
-        {analysis && <span className={`by ${reviewed ? "human" : "ai"}`}>{reviewed ? "人が確定" : "AI判定"}</span>}
+        {analysis && <span className={`by ${reviewed ? "human" : "ai"}`}>{reviewed ? "確定済み" : "AI判定"}</span>}
         <span className={`chip ${TRIAGE_CLASS[triage]}`}>{TRIAGE_LABELS[triage]}</span>
         <ArticleAnalysisActions articleId={item.id} status={status} triage={triage} hideActions={hideActionsWhenAdopted && triage === "adopted"} triageOnly={triageOnly} triageTab={triageTab} hideTriage={hideTriage} showDetailLink={showDetailLink} />
         {!triageOnly && <ArticleMailButton article={toNewsMailArticleDto(item)} businesses={businesses} />}
@@ -69,7 +69,7 @@ export default function ArticleAnalysisBlock({
         </p>
       )}
       {job && status === "COMPLETED" && job.failureMessage && <p className="ai-hint">{job.failureMessage}</p>}
-      {status === "RUNNING" && <p className="ai-reason">VPS上で実行中です。完了するまで「AI解析」は押せません（同じ記事の二重実行を防ぐため）。</p>}
+      {status === "RUNNING" && <p className="ai-reason">解析中です。完了するまで「AI解析」は押せません（同じ記事の二重実行を防ぐため）。</p>}
     </div>
   );
 }

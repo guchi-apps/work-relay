@@ -36,7 +36,6 @@ export default async function SendLogPage({ searchParams }: { searchParams: Prom
       </Link>
       <header className="page-header">
         <div>
-          <p className="eyebrow">SEND LOG</p>
           <h1>送信履歴</h1>
           <p className="lead">社用メールへ送った写真・メモ・記事の記録です。写真とメモの本文は保存していません。</p>
         </div>
@@ -66,7 +65,7 @@ export default async function SendLogPage({ searchParams }: { searchParams: Prom
                   <span className="log-kind">{KIND_ICONS[row.kind]} {SEND_LOG_KIND_LABELS[row.kind]}</span>
                   <div className="log-main">
                     <b>{row.subject}</b>
-                    <small>{describeRow(row)}</small>
+                    <small className="row-items">{describeRow(row).map((value) => <span key={value}>{value}</span>)}</small>
                   </div>
                   <span className={row.success ? "log-status ok" : "log-status ng"}>{row.success ? "送信済み" : "失敗"}</span>
                 </div>

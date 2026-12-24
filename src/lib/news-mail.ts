@@ -130,11 +130,11 @@ function safeUrl(value: string): string | null {
   return /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 }
 
-function dateLine(article: NewsMailArticle): string {
+function dateItems(article: NewsMailArticle): string[] {
   const published = article.publishedAt ?? article.occurredAt;
   const parts = [published ? `${formatIsoDate(published)} 公開` : "公開日不明", article.sourceName, article.isPrimarySource ? "一次情報" : "関連記事", `重要度 ${IMPORTANCE_LABELS[article.importance]}`];
   if (!article.analyzed) parts.push("AI解析なし");
-  return parts.join(" ／ ");
+  return parts;
 }
 
 /** 図解つきのHTML本文。画面のプレビューにもこの文字列をそのまま差し込む。 */
@@ -151,14 +151,14 @@ export function buildNewsMailHtml(input: NewsMailInput): string {
   return `<div style="margin:0;padding:16px;background:${COLORS.ground};font-family:${FONT};">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;max-width:640px;margin:0 auto;background:#ffffff;border-radius:6px;">
 <tr><td style="padding:18px 20px;background:${COLORS.navy};border-radius:6px 6px 0 0;">
-<p style="margin:0;font-size:10px;letter-spacing:.16em;color:#7fdfc9;font-weight:bold;">INDUSTRY NEWS　${escapeHtml(businessLabel(businesses, article.business))}</p>
+<p style="margin:0;font-size:11px;color:#7fdfc9;font-weight:bold;"><span style="display:inline-block;margin-right:14px;">業界ニュース</span><span>${escapeHtml(businessLabel(businesses, article.business))}</span></p>
 <p style="margin:5px 0 0;font-size:17px;line-height:1.5;font-weight:bold;color:#ffffff;">${escapeHtml(article.title)}</p>
 </td></tr>
 <tr><td style="padding:18px 20px;">
-${note ? `<p style="margin:0 0 14px;padding:10px 12px;background:#fff4e8;border-left:3px solid ${COLORS.orange};border-radius:3px;font-size:13px;line-height:1.8;color:${COLORS.ink};white-space:pre-wrap;"><b>ひとこと</b>　${escapeHtml(note)}</p>` : ""}
-<p style="margin:0 0 8px;font-size:11px;color:${COLORS.muted};">${escapeHtml(dateLine(article))}</p>
+${note ? `<p style="margin:0 0 14px;padding:10px 12px 10px 20px;background:#fff4e8;border-radius:3px;font-size:13px;line-height:1.8;color:${COLORS.ink};white-space:pre-wrap;"><b>ひとこと</b>　${escapeHtml(note)}</p>` : ""}
+<p style="margin:0 0 8px;font-size:11px;color:${COLORS.muted};">${dateItems(article).map((item) => `<span style="display:inline-block;margin-right:14px;">${escapeHtml(item)}</span>`).join("")}</p>
 <p style="margin:0;font-size:13px;line-height:1.8;color:${COLORS.body};">${escapeHtml(article.summary ?? "要約は登録されていません。")}</p>
-${article.implications ? `<p style="margin:10px 0 0;padding:8px 10px;border-left:2px solid #8fcfc2;background:${COLORS.paper};font-size:12px;line-height:1.7;color:#3d5a58;">企画への示唆: ${escapeHtml(article.implications)}</p>` : ""}
+${article.implications ? `<p style="margin:10px 0 0;padding:8px 10px 8px 20px;background:${COLORS.paper};font-size:12px;line-height:1.7;color:#3d5a58;">企画への示唆: ${escapeHtml(article.implications)}</p>` : ""}
 ${metrics ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin-top:10px;"><tr>${metrics}</tr></table>` : ""}
 ${url ? `<p style="margin:12px 0 0;font-size:12px;"><a href="${escapeHtml(url)}" style="color:${COLORS.teal};text-decoration:none;">元記事を開く ↗</a></p>` : ""}
 ${!article.analyzed ? `<p style="margin:14px 0 0;font-size:11px;color:${COLORS.muted};">※ AI解析が終わっていないため、登録時の要約を載せています。</p>` : ""}
@@ -177,9 +177,9 @@ export function buildNewsMailText(input: NewsMailInput): string {
   const note = sanitizeNote(input.note);
   const lines: string[] = [];
   if (note) lines.push(`【ひとこと】${note}`, "");
-  lines.push(`■ ${article.title}`, `${businessLabel(businesses, article.business)}　${dateLine(article)}`, "", article.summary ?? "要約は登録されていません。");
+  lines.push(`■ ${article.title}`, businessLabel(businesses, article.business), ...dateItems(article), "", article.summary ?? "要約は登録されていません。");
   if (article.implications) lines.push("", `企画への示唆: ${article.implications}`);
-  if (article.metrics.length > 0) lines.push("", `主な数値: ${article.metrics.slice(0, 6).map((metric) => `${metric.name} ${metric.value}`).join(" ／ ")}`);
+  if (article.metrics.length > 0) lines.push("", "主な数値", ...article.metrics.slice(0, 6).map((metric) => `${metric.name} ${metric.value}`));
   const url = safeUrl(article.originalUrl);
   if (url) lines.push("", url);
   if (!article.analyzed) lines.push("", "※ AI解析が終わっていないため、登録時の要約を載せています。");

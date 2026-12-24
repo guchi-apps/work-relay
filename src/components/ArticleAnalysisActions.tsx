@@ -47,7 +47,7 @@ export default function ArticleAnalysisActions({ articleId, status, triage, show
     setError(null);
     const response = await fetch("/api/analysis/jobs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ articleId }) });
     if (response.status === 409) {
-      setError("この記事の解析はすでに実行中です。");
+      setError("この記事はすでに解析中です。");
     } else if (!response.ok) {
       setError("操作できませんでした。しばらくしてからもう一度お試しください。");
     }
