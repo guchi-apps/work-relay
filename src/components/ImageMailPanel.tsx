@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
 import { DEFAULT_WIDTH, WIDTH_PRESETS, buildImageMailZip, type ImageMailZipResult, type WidthPreset } from "@/lib/image-mail-client";
-import { deleteNativePhotos, describeDeleteResult, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
+import { deleteNativePhotos, describeDeleteResult, hasDeletableRef, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
 
 type ShareNotice = { kind: "received"; count: number } | { kind: "error"; message: string };
 
@@ -97,7 +97,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const captureInputRef = useRef<HTMLInputElement>(null);
   const libraryInputRef = useRef<HTMLInputElement>(null);
   const filesInputRef = useRef<HTMLInputElement>(null);
-  // 「写真を追加」で開く、日本語の選択シート。iOSの標準シート（英語表示）を経由しない入口（#602）。
+  // 「写真を追加」で開く、日本語の選択シート（#602）。iOSアプリでも同じシートから選び方を分ける（#613）。
   const [pickerOpen, setPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -245,10 +245,11 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     }
   }
 
-  async function handlePick() {
+  // 「写真ライブラリから選ぶ」。iOSアプリは標準の写真選択を開く（送信後に削除できる指し方が得られる。#603）
+  async function pickFromLibrary() {
+    setPickerOpen(false);
     if (!hasNativePhotos()) {
-      // ブラウザでは日本語の選択シートを開く（iOS標準シートの英語表示を経由しない。#602）
-      setPickerOpen(true);
+      libraryInputRef.current?.click();
       return;
     }
     setPicking(true);
@@ -410,7 +411,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
     updateDeletion(null);
     // 写真を増減するとZIPを作り直すので、ここにある写真が送る内容と一致する。
     const refs = hasNativePhotos() ? images.flatMap((image) => (image.ref ? [image.ref] : [])) : [];
-    const target: PendingDeletion | null = refs.length > 0 ? { jobId: null, title: title.trim(), refs, status: "sending" } : null;
+    // 手がかりが1枚も無ければ、削除のための許可を求めない（#613）
+    const target: PendingDeletion | null = hasDeletableRef(refs) ? { jobId: null, title: title.trim(), refs, status: "sending" } : null;
     // 送信を確認できたら、続けてiOSの削除確認を出す。
     const deleteSent = () => {
       if (!target) return;
@@ -553,7 +555,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             setTitle(event.target.value);
             resetOutcome();
           }}
-          placeholder="例）〇〇現場 定例点検"
+          placeholder="例）週末の記録"
           maxLength={200}
         />
       </div>
@@ -562,7 +564,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         <div className="imgmail-block-head"><h2>写真</h2><span>{images.length}枚選択中</span></div>
         <div className="imgmail-add">
           <button type="button" className="cta" disabled={loadingPhotos} onClick={() => captureInputRef.current?.click()}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
-          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => void handlePick()}>
+          <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => setPickerOpen(true)}>
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
         </div>
@@ -574,14 +576,14 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
         )}
         {pickError && <p className="helper" style={{ color: "var(--warn)" }} role="alert">{pickError}</p>}
         <input ref={captureInputRef} type="file" accept="image/*" capture="environment" hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
-        {/* 「写真ライブラリから選ぶ」は画像の種類を並べて指定する。対応しない端末では通常の選択へ落ちる */}
-        <input ref={libraryInputRef} type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp,image/gif" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        {/* 「写真ライブラリから選ぶ」（ブラウザ）。HEICは並べない（並べるとiOS SafariがJPEGへ変換せず渡すことがある） */}
+        <input ref={libraryInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         <input ref={filesInputRef} type="file" accept="image/*" multiple hidden onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
         {pickerOpen && (
           <div className="imgmail-sheet-backdrop" onClick={() => setPickerOpen(false)}>
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
-              <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => { setPickerOpen(false); libraryInputRef.current?.click(); }}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
+              <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); captureInputRef.current?.click(); }}>写真を撮る<small>背面カメラで撮影して追加</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>

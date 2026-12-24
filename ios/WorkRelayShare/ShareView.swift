@@ -49,10 +49,10 @@ final class ShareModel: ObservableObject {
         }
     }
 
-    /// 写真だけで、先に知らせることが無ければ、確認画面を挟まずにアプリを開く（#605）。
+    /// 写真だけ（文章も付いていない）で、先に知らせることが無ければ、確認画面を挟まずにアプリを開く（#605）。
     /// タイトルはアプリの「画像を送る」で入力できる。前回分の置き換え・一部の写真が渡らない場合は確認を出す
     private var canSkipConfirmation: Bool {
-        !content.photos.isEmpty && content.url == nil && replacesPending == nil
+        !content.photos.isEmpty && content.url == nil && content.text.isEmpty && replacesPending == nil
             && content.droppedPhotos == 0 && content.unreadableItems == 0
     }
 
@@ -144,13 +144,15 @@ private struct ReadyView: View {
                         }
                     }
                 }
-                Section("写真タイトル（任意）") { TextField("例: 現場の朝礼", text: $model.title) }
+                Section("写真タイトル（任意）") { TextField("例: 週末の記録", text: $model.title) }
             }
             if let url = content.url {
                 Section("記事のURL") { Text(url).font(.footnote).textSelection(.enabled) }
             }
-            if content.photos.isEmpty, !content.text.isEmpty {
-                Section("文章") { Text(content.text).lineLimit(8).font(.footnote) }
+            if !content.text.isEmpty {
+                Section(content.photos.isEmpty ? "文章" : "文章（タイトルが空なら1行目を使います）") {
+                    Text(content.text).lineLimit(8).font(.footnote)
+                }
             }
             if content.unreadableItems > 0 {
                 Section {
