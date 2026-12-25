@@ -63,10 +63,15 @@ export function checkConsistency() {
   if (!swiftScheme || !urlSchemes.includes(`<string>${swiftScheme}</string>`)) {
     problems.push(`WorkRelay-Info.plist の CFBundleURLSchemes に ${swiftScheme} がありません`);
   }
-  // 画面の「写真を撮る」（<input type="file" capture>）はWKWebViewがカメラを起動する。
+  // 画面の「写真を撮る」は画面内カメラ（getUserMedia）か<input type="file" capture>で、どちらもカメラを起動する。
   // NSCameraUsageDescription が無いとiOSはその場でアプリを強制終了する（#326）
   if (!/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {
     problems.push("WorkRelay-Info.plist に NSCameraUsageDescription がありません（カメラ起動でクラッシュする）");
+  }
+  // 画面内カメラ（#625）の目印。名前が食い違うと、新しいビルドでも黙って端末標準のカメラになる
+  const cameraMarker = webViewModel.match(/window\.(\w+) = true;/)?.[1];
+  if (!cameraMarker || !read("src/components/ImageMailPanel.tsx").includes(`.${cameraMarker})`)) {
+    problems.push(`画面内カメラの目印が Swift と TS で一致しません: Swift=${cameraMarker}`);
   }
   // 送信した写真の削除（#603）。利用目的が無いと、許可を求めた瞬間にアプリが強制終了する
   if (!/<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {

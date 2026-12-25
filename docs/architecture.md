@@ -572,6 +572,16 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
 - 画像・ZIPはRoute Handler側でもメモリ上のFormDataのまま中継するだけで、ディスク・DBへは
   一切書き込んでいない（受け入れ条件「画像は送信後も保存されない」に対応）
 
+### 画面内の連続撮影カメラ（#625）
+
+- 「写真を撮る」は`src/components/CameraCapture.tsx`（`getUserMedia`の全画面カメラ）を開く。撮るたびに
+  映像の1コマをJPEGにして写真一覧へ足す。`<input capture>`は1回に1枚しか撮れず、表示言語もOS任せのため
+- `getUserMedia`が無い環境と、古いiOSアプリでは`<input capture>`を開く（判定は`src/lib/camera-rules.ts`）。
+  WKWebViewは`allowsInlineMediaPlayback`が無いと映像を画面内に出せないので、対応ビルドだけが
+  `window.workrelayInlineCamera`を差し込む。許可の拒否などで起動に失敗したときは、画面内に切り替えボタンを出す
+- iOSアプリのOS標準の画面（カメラ・ファイル選択・許可の確認）の言語は、アプリの対応言語で決まる。
+  `ios/WorkRelay-Info.plist`の`CFBundleLocalizations`とプロジェクトの`developmentRegion`を`ja`にしている
+
 ### 送信した写真を端末から削除する（#603）
 
 iOSアプリだけの機能。送信を確認できた写真を、写真ライブラリから削除する（iOSの写真アプリに「アーカイブ」は無い）。
