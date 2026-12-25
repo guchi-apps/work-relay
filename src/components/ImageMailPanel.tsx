@@ -108,14 +108,18 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const closeCamera = useCallback(() => setCameraOpen(false), []);
 
-  function openCamera() {
-    setPickerOpen(false);
-    const inline = canUseInlineCamera({
+  // ブラウザでだけ呼ぶ（クリック時と、クリックで開くシートの描画中）。
+  function hasInlineCamera() {
+    return canUseInlineCamera({
       userAgent: navigator.userAgent,
       hasGetUserMedia: Boolean(navigator.mediaDevices?.getUserMedia),
       iosInlineCamera: Boolean((window as Window & { workrelayInlineCamera?: boolean }).workrelayInlineCamera),
     });
-    if (inline) setCameraOpen(true);
+  }
+
+  function openCamera() {
+    setPickerOpen(false);
+    if (hasInlineCamera()) setCameraOpen(true);
     else captureInputRef.current?.click();
   }
 
@@ -616,7 +620,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
               <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
-              <button type="button" className="imgmail-sheet-option" onClick={openCamera}>写真を撮る<small>背面カメラで続けて撮影して追加</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={openCamera}>写真を撮る<small>{hasInlineCamera() ? "背面カメラで続けて撮影して追加" : "端末のカメラで1枚ずつ撮影して追加"}</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
             </div>
