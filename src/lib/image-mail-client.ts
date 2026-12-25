@@ -17,7 +17,7 @@ export interface ImageMailZipPart {
 export interface ImageMailZipResult {
   /** 4MB以下に収まるよう分けたZIP。1通で収まるときは1件。 */
   parts: ImageMailZipPart[];
-  /** 縮小の基準にした短辺のpx。「自動」では、実際に出来た写真の短辺の最大値で頭打ちにする。 */
+  /** 出来た写真の短辺の最大値（px）。拡大しないため、指定した短辺より小さくなることがある。 */
   width: number;
   /** 短辺を自動で選んだか。 */
   auto: boolean;
@@ -76,16 +76,15 @@ async function resizeAll(files: File[], shortSide: number, limit?: number): Prom
 export async function buildImageMailZip(files: File[], size: number | "auto"): Promise<ImageMailZipResult> {
   if (files.length === 0) throw new Error("画像を1枚以上選択してください");
   const auto = size === "auto";
-  let width: number;
   let jpegs: Jpeg[];
   if (size === "auto") {
     const found = await findLargestFitting(SHORT_SIDE_STEPS, (side) => resizeAll(files, side, AUTO_TARGET_BYTES));
     jpegs = found ? found.result : await resizeAll(files, DEFAULT_SHORT_SIDE);
-    width = Math.min(found?.value ?? DEFAULT_SHORT_SIDE, jpegs.reduce((max, jpeg) => Math.max(max, jpeg.shortSide), 1));
   } else {
-    width = size;
     jpegs = await resizeAll(files, size);
   }
+  // 表示・送信する短辺は指定値ではなく実寸にする（元が小さい写真は指定値まで大きくならない）。
+  const width = jpegs.reduce((max, jpeg) => Math.max(max, jpeg.shortSide), 1);
   const groups = planGroups(jpegs.map((jpeg) => jpeg.data.byteLength), MAX_ZIP_SIZE_BYTES);
 
   const parts: ImageMailZipPart[] = [];

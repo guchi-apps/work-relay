@@ -531,7 +531,7 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
   送信フォームのキー名は互換のため`width`のまま。
 - **「自動」は全写真が1通に収まる最大の短辺を選ぶ（#604）。** `src/lib/image-mail-auto.ts`の`findLargestFitting()`が
   600〜1800pxを二分探索し（最大4回縮小し直す。1通を超えると分かった時点で打ち切る）、600pxでも収まらなければ
-  1200pxで分割する。拡大はしないため、表示・送信する値は出来た写真の短辺の最大値で頭打ちにする。
+  1200pxで分割する。拡大はしないため、表示・送信する短辺は自動・手動とも指定値ではなく出来た写真の短辺の最大値にする。
   共有メニュー経由の写真は事前に長辺1600pxへ縮小されるので、約1200pxより上は大きくならない。
   iOSアプリ内の写真選択は短辺1800pxまで残して渡す（`ios/WorkRelay/PhotoBridge.swift`）。
   サーバー（`/api/image-mail/send`）は短辺を選択肢で拒否せず、1〜10000の整数なら受けてAIDEへそのまま転送する（#357）。
@@ -571,6 +571,16 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
   「aide-bot」と「AIDE本体（Gmail送信等を持つ側）」を混同しないこと
 - 画像・ZIPはRoute Handler側でもメモリ上のFormDataのまま中継するだけで、ディスク・DBへは
   一切書き込んでいない（受け入れ条件「画像は送信後も保存されない」に対応）
+
+### 画面内の連続撮影カメラ（#625）
+
+- 「写真を撮る」は`src/components/CameraCapture.tsx`（`getUserMedia`の全画面カメラ）を開く。撮るたびに
+  映像の1コマをJPEGにして写真一覧へ足す。`<input capture>`は1回に1枚しか撮れず、表示言語もOS任せのため
+- `getUserMedia`が無い環境と、古いiOSアプリでは`<input capture>`を開く（判定は`src/lib/camera-rules.ts`）。
+  WKWebViewは`allowsInlineMediaPlayback`が無いと映像を画面内に出せないので、対応ビルドだけが
+  `window.workrelayInlineCamera`を差し込む。許可の拒否などで起動に失敗したときは、画面内に切り替えボタンを出す
+- iOSアプリのOS標準の画面（カメラ・ファイル選択・許可の確認）の言語は、アプリの対応言語で決まる。
+  `ios/WorkRelay-Info.plist`の`CFBundleLocalizations`とプロジェクトの`developmentRegion`を`ja`にしている
 
 ### 送信した写真を端末から削除する（#603）
 
