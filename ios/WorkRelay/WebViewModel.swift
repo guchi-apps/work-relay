@@ -26,6 +26,12 @@ final class WebViewModel: NSObject, ObservableObject {
         // Cookie・localStorage（Supabaseのセッション）を端末に残し、再起動後もログインを保つ
         configuration.websiteDataStore = .default()
         configuration.applicationNameForUserAgent = AppConfig.userAgentApplicationName
+        // 画面内の連続撮影カメラ（#625）。映像を全画面にせず画面内で再生し、対応済みの目印をWebへ渡す
+        configuration.allowsInlineMediaPlayback = true
+        configuration.mediaTypesRequiringUserActionForPlayback = []
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: "window.workrelayInlineCamera = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        )
         // 設定画面の通知の切り替えとアイコンバッジ（#538）
         configuration.userContentController.addScriptMessageHandler(
             PushBridge.shared, contentWorld: .page, name: PushBridge.messageName
@@ -272,6 +278,16 @@ extension WebViewModel: WKNavigationDelegate {
 // MARK: - 新しいウインドウ・ダイアログ
 
 extension WebViewModel: WKUIDelegate {
+    /// 画面内カメラ（#625）。自サイトのカメラは、開くたびに確認を出さず許可する（端末の許可はiOSが別に確認する）
+    func webView(
+        _ webView: WKWebView,
+        decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo,
+        type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
+        type == .camera && origin.protocol == "https" && origin.host == AppConfig.baseURL.host ? .grant : .prompt
+    }
+
     func webView(
         _ webView: WKWebView,
         createWebViewWith configuration: WKWebViewConfiguration,

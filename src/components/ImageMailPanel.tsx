@@ -1,7 +1,9 @@
 "use client";
 
 import { Check, Inbox, Camera, ImagePlus, Info, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import CameraCapture from "@/components/CameraCapture";
+import { canUseInlineCamera } from "@/lib/camera-rules";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
 import { buildImageMailZip, type ImageMailZipResult } from "@/lib/image-mail-client";
@@ -65,8 +67,8 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-// PC/スマホ問わず同じ<input>から起動する。`capture="environment"`は対応端末でだけ
-// 背面カメラを直接開き、非対応環境では通常のファイル選択にフォールバックする。
+// 「写真を撮る」は画面内の連続撮影カメラ（#625）を開く。使えない環境では`<input capture>`で
+// 端末標準のカメラを開く（非対応環境では通常のファイル選択になる）。
 export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [title, setTitle] = useState("");
   const [images, setImages] = useState<SelectedImage[]>([]);
@@ -102,6 +104,20 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const filesInputRef = useRef<HTMLInputElement>(null);
   // 「写真を追加」で開く、日本語の選択シート（#602）。iOSアプリでも同じシートから選び方を分ける（#613）。
   const [pickerOpen, setPickerOpen] = useState(false);
+
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const closeCamera = useCallback(() => setCameraOpen(false), []);
+
+  function openCamera() {
+    setPickerOpen(false);
+    const inline = canUseInlineCamera({
+      userAgent: navigator.userAgent,
+      hasGetUserMedia: Boolean(navigator.mediaDevices?.getUserMedia),
+      iosInlineCamera: Boolean((window as Window & { workrelayInlineCamera?: boolean }).workrelayInlineCamera),
+    });
+    if (inline) setCameraOpen(true);
+    else captureInputRef.current?.click();
+  }
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -269,11 +285,12 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   }
 
   function addFiles(fileList: FileList | File[] | null, refs: (PhotoRef | undefined)[] = []) {
-    if (!fileList || fileList.length === 0) return;
+    if (!fileList || fileList.length === 0) return [];
     const skip = shouldSkipThumbnails(readNetworkHint());
     const added: SelectedImage[] = Array.from(fileList).map((file, index) => ({ id: crypto.randomUUID(), file, ref: refs[index], previewUrl: null, thumb: skip ? "skipped" : "pending" }));
     setImages((current) => [...current, ...added]);
     resetOutcome();
+    return added;
   }
 
   function removeImage(id: string) {
@@ -578,7 +595,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       <div className="imgmail-block">
         <div className="imgmail-block-head"><h2>写真</h2><span>{images.length}枚選択中</span></div>
         <div className="imgmail-add">
-          <button type="button" className="cta" disabled={loadingPhotos} onClick={() => captureInputRef.current?.click()}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
+          <button type="button" className="cta" disabled={loadingPhotos} onClick={openCamera}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
           <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => setPickerOpen(true)}>
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
@@ -599,11 +616,19 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
               <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
-              <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); captureInputRef.current?.click(); }}>写真を撮る<small>背面カメラで撮影して追加</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={openCamera}>写真を撮る<small>背面カメラで続けて撮影して追加</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
             </div>
           </div>
+        )}
+        {cameraOpen && (
+          <CameraCapture
+            onCapture={(file) => addFiles([file])[0].id}
+            onRemove={removeImage}
+            onUseDeviceCamera={() => { setCameraOpen(false); captureInputRef.current?.click(); }}
+            onClose={closeCamera}
+          />
         )}
         {images.length > 0 && (
           <>
