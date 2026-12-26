@@ -4,7 +4,7 @@ import UIKit
 import UniformTypeIdentifiers
 import WebKit
 
-/// 写真の選択と、メール送信を終えた写真の端末からの削除（#603）。画面と「いつ削除するか」はWeb版
+/// 写真の選択・標準カメラでの撮影（#633）と、メール送信を終えた写真の端末からの削除（#603）。画面と「いつ削除するか」はWeb版
 /// （`src/lib/native-photos.ts`）が持ち、ここは端末の写真ライブラリに触れる部分だけを行う。
 ///
 /// - 選択は `PHPickerViewController` なのでライブラリの許可が要らない。許可は削除のときにだけ求める
@@ -20,9 +20,10 @@ final class PhotoBridge: NSObject {
 
     weak var webView: WKWebView?
 
-    /// 選んだ写真のJPEG。1枚ずつ `read` で渡して手放す
+    /// 選んだ・撮った写真のJPEG。1枚ずつ `read` で渡して手放す
     private var picked: [String: Data] = [:]
     private var pickWaiter: CheckedContinuation<[PHPickerResult], Never>?
+    private var camera: CameraSession?
 
     /// 共有から取り込んだ写真の手がかりを、受け取り番号と一緒に控える（直近の1件）
     func rememberShare(id: String, sources: [PhotoSource?]?, count: Int) {
@@ -37,6 +38,8 @@ final class PhotoBridge: NSObject {
         switch action {
         case "pick":
             return ["photos": await pick()]
+        case "capture":
+            return await capture()
         case "read":
             guard let token = body["token"] as? String, let data = picked.removeValue(forKey: token) else { return [:] }
             return ["data": data.base64EncodedString()]
@@ -48,6 +51,40 @@ final class PhotoBridge: NSObject {
             return await delete(refs: body["refs"] as? [[String: Any]] ?? [])
         default:
             return [:]
+        }
+    }
+
+    private func topViewController() -> UIViewController? {
+        var top = webView?.window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        return top
+    }
+
+    // MARK: - 撮影
+
+    /// `state`: finished / denied（許可なし）/ unavailable（カメラが無い・開けない）
+    private func capture() async -> [String: Any] {
+        guard camera == nil, let top = topViewController() else { return ["state": "unavailable", "photos": [Any]()] }
+        picked = [:]
+        let session = CameraSession(shortSide: Self.shortSide)
+        camera = session
+        defer { camera = nil }
+
+        switch await session.run(from: top) {
+        case .denied:
+            return ["state": "denied", "photos": [Any]()]
+        case .unavailable:
+            return ["state": "unavailable", "photos": [Any]()]
+        case .finished(let shots):
+            let stamp = Int(Date().timeIntervalSince1970)
+            var photos: [[String: Any]] = []
+            for (index, data) in shots.enumerated() {
+                let token = UUID().uuidString
+                // 書き出せなかった写真もそのまま返し、画面が枚数を知らせる
+                if let data { picked[token] = data }
+                photos.append(["token": token, "name": "photo-\(stamp)-\(index + 1).jpg"])
+            }
+            return ["state": "finished", "photos": photos]
         }
     }
 
@@ -65,8 +102,7 @@ final class PhotoBridge: NSObject {
         // 下へ払って閉じると結果が返らないことがあるので、閉じるのは「キャンセル」「追加」だけにする
         picker.isModalInPresentation = true
 
-        guard var top = webView?.window?.rootViewController else { return [] }
-        while let presented = top.presentedViewController { top = presented }
+        guard let top = topViewController() else { return [] }
 
         let results = await withCheckedContinuation { continuation in
             pickWaiter = continuation

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeBase64, describeDeleteResult, hasDeletableRef, parsePendingDeletion } from "./native-photos.ts";
+import { captureNativePhotos, decodeBase64, describeDeleteResult, hasDeletableRef, hasNativeCamera, parsePendingDeletion } from "./native-photos.ts";
 
 test("base64をバイト列に戻す", () => {
   assert.deepEqual([...decodeBase64("/9j/4A==")], [0xff, 0xd8, 0xff, 0xe0]);
@@ -33,4 +33,27 @@ test("手がかりが無い写真だけなら削除の対象にしない", () =>
   assert.equal(hasDeletableRef([]), false);
   assert.equal(hasDeletableRef([{ kind: "unknown" }, { kind: "unknown" }]), false);
   assert.equal(hasDeletableRef([{ kind: "unknown" }, { kind: "asset", id: "a" }]), true);
+});
+
+test("標準カメラの連続撮影は、目印のあるビルドだけで使い、撮った順に受け取る", async () => {
+  const scope = globalThis as { webkit?: unknown; workrelayCameraBurst?: boolean };
+  const data: Record<string, string> = { a: "AQ==", c: "Aw==" };
+  const postMessage = async (message: { action: string; token?: string }) =>
+    message.action === "capture"
+      ? { state: "finished", photos: ["a", "b", "c"].map((token) => ({ token, name: `${token}.jpg` })) }
+      : { data: data[message.token ?? ""] };
+  try {
+    assert.equal(hasNativeCamera(), false);
+    scope.webkit = { messageHandlers: { workrelayPhotos: { postMessage } } };
+    assert.equal(hasNativeCamera(), false);
+    scope.workrelayCameraBurst = true;
+    assert.equal(hasNativeCamera(), true);
+    const { state, files, failed } = await captureNativePhotos();
+    assert.equal(state, "finished");
+    assert.deepEqual(files.map((file) => file.name), ["a.jpg", "c.jpg"]);
+    assert.equal(failed, 1);
+  } finally {
+    delete scope.webkit;
+    delete scope.workrelayCameraBurst;
+  }
 });

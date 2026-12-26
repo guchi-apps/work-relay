@@ -1,14 +1,12 @@
 "use client";
 
 import { Check, Inbox, Camera, ImagePlus, Info, Trash2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import CameraCapture from "@/components/CameraCapture";
-import { canUseInlineCamera } from "@/lib/camera-rules";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatPartSuffix } from "@/lib/image-mail-split";
 import { createThumbnailUrl, readNetworkHint, shouldSkipThumbnails } from "@/lib/image-mail-thumbnail";
 import { buildImageMailZip, type ImageMailZipResult } from "@/lib/image-mail-client";
 import { DEFAULT_SHORT_SIDE, SHORT_SIDE_MAX, SHORT_SIDE_MIN, SHORT_SIDE_STEP } from "@/lib/image-mail-auto";
-import { deleteNativePhotos, describeDeleteResult, hasDeletableRef, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
+import { captureNativePhotos, deleteNativePhotos, describeDeleteResult, hasDeletableRef, hasNativeCamera, hasNativePhotos, nativeSharedRefs, pickNativePhotos, readPendingDeletion, writePendingDeletion, type PendingDeletion, type PhotoRef } from "@/lib/native-photos";
 
 type ShareNotice = { kind: "received"; count: number } | { kind: "error"; message: string };
 
@@ -67,8 +65,10 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-// 「写真を撮る」は画面内の連続撮影カメラ（#625）を開く。使えない環境では`<input capture>`で
-// 端末標準のカメラを開く（非対応環境では通常のファイル選択になる）。
+const noSubscribe = () => () => {};
+
+// 「写真を撮る」は端末標準のカメラを開く。iOSアプリは続けて撮れる（#633）。それ以外は`<input capture>`で
+// 1枚ずつ（カメラの無い環境では通常のファイル選択になる）。
 export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [title, setTitle] = useState("");
   const [images, setImages] = useState<SelectedImage[]>([]);
@@ -95,6 +95,8 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const [deleting, setDeleting] = useState(false);
   const [deleteNotice, setDeleteNotice] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  // iOSアプリの目印はブラウザでしか読めない。サーバーでの描画では「対応なし」として扱う。
+  const burstCamera = useSyncExternalStore(noSubscribe, hasNativeCamera, () => false);
   const [pickError, setPickError] = useState<string | null>(null);
 
   const [shareNotice, setShareNotice] = useState<ShareNotice | null>(shareError ? { kind: "error", message: SHARE_ERROR_MESSAGES[shareError] ?? "共有された写真を受け取れませんでした。" } : null);
@@ -104,24 +106,6 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
   const filesInputRef = useRef<HTMLInputElement>(null);
   // 「写真を追加」で開く、日本語の選択シート（#602）。iOSアプリでも同じシートから選び方を分ける（#613）。
   const [pickerOpen, setPickerOpen] = useState(false);
-
-  const [cameraOpen, setCameraOpen] = useState(false);
-  const closeCamera = useCallback(() => setCameraOpen(false), []);
-
-  // ブラウザでだけ呼ぶ（クリック時と、クリックで開くシートの描画中）。
-  function hasInlineCamera() {
-    return canUseInlineCamera({
-      userAgent: navigator.userAgent,
-      hasGetUserMedia: Boolean(navigator.mediaDevices?.getUserMedia),
-      iosInlineCamera: Boolean((window as Window & { workrelayInlineCamera?: boolean }).workrelayInlineCamera),
-    });
-  }
-
-  function openCamera() {
-    setPickerOpen(false);
-    if (hasInlineCamera()) setCameraOpen(true);
-    else captureInputRef.current?.click();
-  }
 
   useEffect(() => {
     if (!pickerOpen) return;
@@ -283,6 +267,28 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       if (failed > 0) setPickError(`${failed}枚は読み込めませんでした。`);
     } catch {
       setPickError("写真の読み込みに失敗しました。もう一度お試しください。");
+    } finally {
+      setPicking(false);
+    }
+  }
+
+  // 「写真を撮る」。`<input>`はタップの中で同期的に開く必要があるので、分岐の前に待たない
+  async function openCamera() {
+    setPickerOpen(false);
+    if (!hasNativeCamera()) {
+      captureInputRef.current?.click();
+      return;
+    }
+    setPicking(true);
+    setPickError(null);
+    try {
+      const { state, files, failed } = await captureNativePhotos();
+      addFiles(files);
+      if (state === "denied") setPickError("カメラの使用が許可されていません。端末の設定でworkRelayのカメラをオンにしてください。");
+      else if (state === "unavailable") setPickError("カメラを開けませんでした。");
+      else if (failed > 0) setPickError(`${failed}枚は読み込めませんでした。`);
+    } catch {
+      setPickError("撮影した写真の読み込みに失敗しました。もう一度お試しください。");
     } finally {
       setPicking(false);
     }
@@ -599,11 +605,12 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       <div className="imgmail-block">
         <div className="imgmail-block-head"><h2>写真</h2><span>{images.length}枚選択中</span></div>
         <div className="imgmail-add">
-          <button type="button" className="cta" disabled={loadingPhotos} onClick={openCamera}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
+          <button type="button" className="cta" disabled={loadingPhotos} onClick={() => void openCamera()}><Camera className="ic" aria-hidden="true" />写真を撮る</button>
           <button type="button" className="cta ghost" disabled={loadingPhotos} onClick={() => setPickerOpen(true)}>
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
         </div>
+        <p className="helper">{burstCamera ? "撮影後「写真を使用」を押すと、続けて次を撮れます。「キャンセル」で終わると、撮った写真を追加します。" : "「写真を撮る」は端末のカメラが開き、1枚ずつ追加します。"}</p>
         {loadingPhotos && (
           <div className="imgmail-loading" role="status" aria-live="polite">
             <i className="spin" aria-hidden="true" />
@@ -620,19 +627,11 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
               <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
-              <button type="button" className="imgmail-sheet-option" onClick={openCamera}>写真を撮る<small>{hasInlineCamera() ? "背面カメラで続けて撮影して追加" : "端末のカメラで1枚ずつ撮影して追加"}</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={() => void openCamera()}>写真を撮る<small>{burstCamera ? "標準のカメラで続けて撮影して追加" : "端末のカメラで1枚ずつ撮影して追加"}</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
             </div>
           </div>
-        )}
-        {cameraOpen && (
-          <CameraCapture
-            onCapture={(file) => addFiles([file])[0].id}
-            onRemove={removeImage}
-            onUseDeviceCamera={() => { setCameraOpen(false); captureInputRef.current?.click(); }}
-            onClose={closeCamera}
-          />
         )}
         {images.length > 0 && (
           <>

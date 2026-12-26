@@ -572,13 +572,16 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
 - 画像・ZIPはRoute Handler側でもメモリ上のFormDataのまま中継するだけで、ディスク・DBへは
   一切書き込んでいない（受け入れ条件「画像は送信後も保存されない」に対応）
 
-### 画面内の連続撮影カメラ（#625）
+### 標準カメラでの連続撮影（#633）
 
-- 「写真を撮る」は`src/components/CameraCapture.tsx`（`getUserMedia`の全画面カメラ）を開く。撮るたびに
-  映像の1コマをJPEGにして写真一覧へ足す。`<input capture>`は1回に1枚しか撮れず、表示言語もOS任せのため
-- `getUserMedia`が無い環境と、古いiOSアプリでは`<input capture>`を開く（判定は`src/lib/camera-rules.ts`）。
-  WKWebViewは`allowsInlineMediaPlayback`が無いと映像を画面内に出せないので、対応ビルドだけが
-  `window.workrelayInlineCamera`を差し込む。許可の拒否などで起動に失敗したときは、画面内に切り替えボタンを出す
+- 「写真を撮る」は端末標準のカメラを開く。iOSアプリでは`ios/WorkRelay/CameraSession.swift`が
+  `UIImagePickerController`を開き直して続けて撮り、「キャンセル」で終わったときにまとめて写真一覧へ足す。
+  受け渡しは写真選択と同じ`workrelayPhotos`（`src/lib/native-photos.ts`の`captureNativePhotos()`）
+- **標準の画面のまま、1枚ごとの「写真を使用」を省くことはできない。** 確認なしで続けて撮るには
+  `showsCameraControls = false`にして操作部品を自作する必要がある。#625で`getUserMedia`の独自カメラを
+  作ったが、標準カメラが望まれたため#633で撤去した
+- ブラウザ・PWAと古いiOSアプリは`<input capture>`で1枚ずつ。続けて開くにはそのつどタップが要る。
+  連続撮影に対応したビルドだけが`window.workrelayCameraBurst`を差し込む（古いビルドは`capture`に空の返事をする）
 - iOSアプリのOS標準の画面（カメラ・ファイル選択・許可の確認）の言語は、アプリの対応言語で決まる。
   `ios/WorkRelay-Info.plist`の`CFBundleLocalizations`とプロジェクトの`developmentRegion`を`ja`にしている
 
