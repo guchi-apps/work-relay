@@ -1159,6 +1159,11 @@ versionが変わると、pushトリガーでdevelop→mainのPRが自動作成�
 `ios/`はSwiftUI + WKWebViewの薄い殻で、本番のワークリレーを開くだけ。**画面と機能はWeb版が正本**で、Web/PWA・
 ショートカット・AndroidのWeb Share Targetは変わらない。ビルド・配布・手作業・実機確認は[ios/README.md](../ios/README.md)。
 
+**対応端末はiPhone（縦向き）とiPad（全方向・分割表示可）**（#634）。`TARGETED_DEVICE_FAMILY = 1`（iPhone専用）だと、
+iPadではレイアウトに関係なく小さな縦長の窓（互換表示）になる。iPadの4方向は分割表示に対応するアプリの配信に必須で、
+`check-consistency.mjs`が照合する。iPadの画面幅ではWeb版の768px以上の配置が使われる。ホームバーの下まで描くため、
+下端に貼り付く要素には`env(safe-area-inset-bottom)`を足す。
+
 **TestFlight配布はGitHub Actions（macOSランナー）が自動で行う**（#336）。`deploy.yml`成功 → `ios-testflight-trigger.yml` →
 `ios-testflight.yml`（判定 → 署名・アーカイブ・アップロード → ASCでの処理待ち・内部グループ配布 → タグ`ios-testflight/<ビルド番号>`）。
 IssueDeck等と同じ流れで、認証はAPIキー（`ASC_KEY_ID`・`ASC_ISSUER_ID`・`ASC_KEY_P8`をマニフェスト経由でGitHubのsecretへ同期）。
