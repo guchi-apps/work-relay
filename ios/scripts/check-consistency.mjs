@@ -56,6 +56,16 @@ export function checkConsistency() {
   if (!pbxproj.includes("PRODUCT_BUNDLE_IDENTIFIER = com.gucchii.workrelay;")) problems.push("Bundle ID が com.gucchii.workrelay ではありません");
   if (!pbxproj.includes("INFOPLIST_KEY_CFBundleDisplayName = workRelay;")) problems.push("表示名が workRelay ではありません");
 
+  // iPadでも全画面で出す（#634）。iPhone専用に戻ると、iPadでは小さな窓の互換表示になる。
+  // 分割表示に対応するアプリは、iPadの4方向が揃っていないと配信の検査で弾かれる
+  if ((pbxproj.match(/TARGETED_DEVICE_FAMILY = "1,2";/g)?.length ?? 0) !== 4) {
+    problems.push("アプリと共有拡張の Debug/Release の TARGETED_DEVICE_FAMILY が \"1,2\"（iPhone・iPad）ではありません");
+  }
+  const ipadOrientations = [...pbxproj.matchAll(/UISupportedInterfaceOrientations_iPad = "([^"]+)"/g)].map((m) => m[1].split(" ").length);
+  if (ipadOrientations.length !== 2 || ipadOrientations.some((count) => count !== 4)) {
+    problems.push("Debug/Release の両方に、iPadの4方向の指定がありません");
+  }
+
   // 戻り先スキームをOSへ登録する（CFBundleURLTypes）。生成Info.plistに部分plistを足す形で、Debug/Releaseの両方が指す。
   // 登録が無いと workrelay://auth-callback がアプリへ戻らず、Googleログインを完了できない
   const infoPlist = read("ios/WorkRelay-Info.plist");
@@ -63,19 +73,22 @@ export function checkConsistency() {
   if (!swiftScheme || !urlSchemes.includes(`<string>${swiftScheme}</string>`)) {
     problems.push(`WorkRelay-Info.plist の CFBundleURLSchemes に ${swiftScheme} がありません`);
   }
-  // 画面の「写真を撮る」は画面内カメラ（getUserMedia）か<input type="file" capture>で、どちらもカメラを起動する。
+  // 画面の「写真を撮る」はCameraSession.swift（標準カメラの連続撮影）か<input type="file" capture>で、どちらもカメラを起動する。
   // NSCameraUsageDescription が無いとiOSはその場でアプリを強制終了する（#326）
   if (!/<key>NSCameraUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {
     problems.push("WorkRelay-Info.plist に NSCameraUsageDescription がありません（カメラ起動でクラッシュする）");
   }
-  // 画面内カメラ（#625）の目印。名前が食い違うと、新しいビルドでも黙って端末標準のカメラになる
+  // 標準カメラの連続撮影（#633）の目印と受け口。名前が食い違うと、新しいビルドでも黙って1枚ずつになる・撮影が始まらない
   const cameraMarker = webViewModel.match(/window\.(\w+) = true;/)?.[1];
-  if (!cameraMarker || !read("src/components/ImageMailPanel.tsx").includes(`.${cameraMarker})`)) {
-    problems.push(`画面内カメラの目印が Swift と TS で一致しません: Swift=${cameraMarker}`);
+  if (!cameraMarker || !read("src/lib/native-photos.ts").includes(`.${cameraMarker} === true`)) {
+    problems.push(`連続撮影の目印が Swift と TS で一致しません: Swift=${cameraMarker}`);
   }
   // 送信した写真の削除（#603）。利用目的が無いと、許可を求めた瞬間にアプリが強制終了する
   if (!/<key>NSPhotoLibraryUsageDescription<\/key>\s*<string>[^<]+<\/string>/.test(infoPlist)) {
     problems.push("WorkRelay-Info.plist に NSPhotoLibraryUsageDescription がありません（写真の削除でクラッシュする）");
+  }
+  if (!read("ios/WorkRelay/PhotoBridge.swift").includes('case "capture":') || !read("src/lib/native-photos.ts").includes('action: "capture"')) {
+    problems.push("連続撮影の受け口（capture）が Swift と TS で揃っていません");
   }
   const photosName = read("ios/WorkRelay/PhotoBridge.swift").match(/messageName = "([^"]+)"/)?.[1];
   if (!photosName || !read("src/lib/native-photos.ts").includes(`messageHandlers?.${photosName}`)) {

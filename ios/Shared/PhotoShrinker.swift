@@ -19,8 +19,18 @@ enum PhotoShrinker {
     /// 短辺を `shortSide` まで残して縮める（アプリ内の写真選択）。画面の「短辺」の指定を満たせるようにする。
     /// 元がそれより小さければ縮めない
     nonisolated static func shrink(fileURL: URL, shortSide: Int, quality: Double) -> Data? {
-        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil),
-              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        guard let source = CGImageSourceCreateWithURL(fileURL as CFURL, nil) else { return nil }
+        return encode(source: source, shortSide: shortSide, quality: quality)
+    }
+
+    /// 短辺を `shortSide` まで残して縮める（アプリ内の撮影）
+    nonisolated static func shrink(data: Data, shortSide: Int, quality: Double) -> Data? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return encode(source: source, shortSide: shortSide, quality: quality)
+    }
+
+    private nonisolated static func encode(source: CGImageSource, shortSide: Int, quality: Double) -> Data? {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let width = properties[kCGImagePropertyPixelWidth] as? Int,
               let height = properties[kCGImagePropertyPixelHeight] as? Int,
               width > 0, height > 0

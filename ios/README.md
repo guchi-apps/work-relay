@@ -1,6 +1,6 @@
 # ワークリレー iOSアプリ
 
-本番のワークリレー（`https://research-desk.gucchii.com/`）をiPhoneのアプリとして開く、SwiftUI + WKWebView の薄い殻です（#317）。
+本番のワークリレー（`https://research-desk.gucchii.com/`）をiPhone・iPadのアプリとして開く、SwiftUI + WKWebView の薄い殻です（#317）。
 **画面と機能はすべてWeb版が正本**で、ここには「Web版を開く・Googleログインを認証シートで往復させる・通信できないときに再試行させる・共有と通知を受ける・送り終えた写真を端末から削除する」ことしか書いていません。
 Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残ります。実装の方式は[docs/architecture.md](../docs/architecture.md)の「iOSアプリ」を参照。
 
@@ -9,7 +9,7 @@ Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残�
 | 表示名 | workRelay |
 | Bundle ID | `com.gucchii.workrelay`（既存アプリ: issuedeck・kurashio・morrow・yoteiflow・AIDEiosと重ならない） |
 | 署名 | Automatic（Apple Developer Program のチーム `6AA3WFTR94`。他のiOSアプリと同じ） |
-| 対応 | iPhone・縦向き・iOS 18以上 |
+| 対応 | iOS 18以上。iPhoneは縦向き、iPadは全方向（分割表示対応。幅767px以下の窓ではスマホ向けの配置になる） |
 | 認証シートの戻り先 | `workrelay://auth-callback`（Supabase・Googleの許可リダイレクトには**登録しない**。サーバーだけが返す） |
 | 共有拡張 | `WorkRelayShare`（Bundle ID `com.gucchii.workrelay.ShareExtension`）。共有シートの「workRelay」から写真・URL・文章を渡す（#318） |
 | App Group | `group.com.gucchii.workrelay`（アプリと共有拡張が取り込み待ちの内容を受け渡す。トークン・Cookieは置かない） |
@@ -89,6 +89,7 @@ git archive HEAD ios | ssh guchimac-mini 'd=$(mktemp -d) && tar x -C "$d" && xco
 ## 実機確認（TestFlightのビルドで）
 
 - [ ] TestFlightからインストールでき、新しいビルドを上げると更新できる
+- [ ] iPadで画面いっぱいに表示され、横向き・縦向きのどちらでも崩れない。下端の判定ボタンがホームバーに重ならない
 - [ ] 起動してGoogleでログインでき、アプリを終了して開き直してもログインしたまま
 - [ ] 許可外のGoogleアカウントは「このGoogleアカウントは利用が許可されていません」と出て入れない
 - [ ] ログアウトすると保護された画面（`/dashboard`）に入れずログイン画面に戻る

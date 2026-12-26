@@ -29,6 +29,20 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.16.0",
+    date: "2026-12-26",
+    changes: [
+      "iOSアプリがiPadに対応し、横向きでも全画面で表示されるようになりました。",
+      "写真の撮影はiOS標準のカメラを使うようになり、アプリ内では続けて何枚も撮影できるようになりました。",
+    ],
+    usage: [
+      "1. iPadまたはiPhoneでワークリレーのiOSアプリを開きます。",
+      "2. 写真追加のシートから撮影を選びます。",
+      "3. iOS標準のカメラで撮影すると、続けて次の写真を撮れます。",
+      "4. 撮り終えたら写真を確定して追加します。",
+    ],
+  },
+  {
     version: "2.15.0",
     date: "2026-12-26",
     changes: [
