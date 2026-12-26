@@ -542,7 +542,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
       <span className="share-received-mark" aria-hidden="true">{deleting ? <i className="spin" /> : <Trash2 className="ic" aria-hidden="true" />}</span>
       <div>
         {deletion && deletion.status !== "sending" && (
-          <p>{deletion.status === "sent" ? `「${deletion.title}」で送った写真を、iPhoneから削除できます。` : `「${deletion.title}」の送信結果を確認できませんでした。Gmailで届いていれば削除できます。`}</p>
+          <p>{deletion.status === "sent" ? `「${deletion.title}」で送った写真を、この端末から削除できます。` : `「${deletion.title}」の送信結果を確認できませんでした。Gmailで届いていれば削除できます。`}</p>
         )}
         {deleteNotice && <small>{deleteNotice}</small>}
         {deletion && deletion.status !== "sending" && (

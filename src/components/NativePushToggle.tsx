@@ -38,7 +38,7 @@ export default function NativePushToggle() {
       if (next === "on") setMessage(null);
     };
     void refresh();
-    // iPhoneの設定アプリで許可を変えて戻ってきたら、表示を合わせる
+    // 端末の設定アプリで許可を変えて戻ってきたら、表示を合わせる
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") void refresh();
     };
@@ -85,26 +85,26 @@ export default function NativePushToggle() {
   return (
     <div className="settings-card">
       <h2>新着記事の通知</h2>
-      <p className="desc">新しい記事が入ったときにこのiPhoneへ通知し、アイコンに未判定の件数を表示します。</p>
+      <p className="desc">新しい記事が入ったときにこの端末へ通知し、アイコンに未判定の件数を表示します。</p>
       {phase === "checking" && <p className="desc">確認中…</p>}
       {phase === "unconfigured" && <p className="desc">通知の設定がまだ完了していません（サーバー側の準備待ちです）。</p>}
       {phase === "error" && <p className="desc">通知の状態を確認できませんでした。画面を開き直してください。</p>}
       {phase === "off" && (
         <button type="button" className="logout-btn" disabled={busy} onClick={enable}>
-          このiPhoneで通知をオンにする
+          この端末で通知をオンにする
         </button>
       )}
       {phase === "denied" && (
         <>
-          <p className="desc">iPhoneの設定で通知が許可されていません。</p>
+          <p className="desc">端末の設定で通知が許可されていません。</p>
           <button type="button" className="logout-btn" onClick={() => void callNativePush("openSettings")}>
-            iPhoneの設定を開く
+            端末の設定を開く
           </button>
         </>
       )}
       {phase === "unregistered" && (
         <>
-          <p className="desc">このiPhoneをサーバーに登録できていないため、通知が届かないことがあります。</p>
+          <p className="desc">この端末をサーバーに登録できていないため、通知が届かないことがあります。</p>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="logout-btn" disabled={busy} onClick={enable}>
               もう一度登録する
@@ -117,7 +117,7 @@ export default function NativePushToggle() {
       )}
       {phase === "on" && (
         <div className="account-row">
-          <p className="email">このiPhoneで通知を受け取っています</p>
+          <p className="email">この端末で通知を受け取っています</p>
           <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="logout-btn" disabled={busy} onClick={sendTest}>
               テスト通知を送る

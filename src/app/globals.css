@@ -428,3 +428,5 @@ ul.history{margin:0;padding:0;display:flex;flex-direction:column}ul.history li{l
 .camera-controls{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;padding:14px 20px 22px}
 .camera-shutter{width:74px;height:74px;border-radius:50%;border:4px solid #fff;background:#fff;box-shadow:inset 0 0 0 4px #000;cursor:pointer;padding:0}.camera-shutter:active{background:#cfd0e6}.camera-shutter:disabled{opacity:.4;cursor:default}
 .camera-done{justify-self:end;border:0;border-radius:999px;padding:11px 20px;background:#3b3fa8;color:#fff;font:700 14px inherit;cursor:pointer;white-space:nowrap}.camera-message .camera-done{justify-self:auto}
+/* iPadアプリはホームバーの下まで描くため、下端に貼り付く要素をその高さぶん持ち上げる（#634）。 */
+@media(min-width:768px){.sidebar{padding-bottom:max(22px,env(safe-area-inset-bottom))}.desk-decide{padding-bottom:max(12px,env(safe-area-inset-bottom))}.content:not(.desk-page){padding-bottom:calc(56px + env(safe-area-inset-bottom))}}

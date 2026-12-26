@@ -93,14 +93,14 @@ export function decodeBase64(data: string): Uint8Array<ArrayBuffer> {
 /** 削除の結果を画面の文言にする。`done`なら控えを捨ててよい */
 export function describeDeleteResult(result: DeleteResult): { done: boolean; message: string } {
   const skipped = result.skipped > 0 ? `${result.skipped}枚は特定できなかったため、端末に残しています。` : "";
-  const limitedHint = result.limited ? "iPhoneの設定でworkRelayの写真へのアクセスを「フルアクセス」にすると、削除できる場合があります。" : "";
+  const limitedHint = result.limited ? "端末の設定でworkRelayの写真へのアクセスを「フルアクセス」にすると、削除できる場合があります。" : "";
   switch (result.state) {
     case "deleted":
       return { done: true, message: `${result.deleted}枚を削除しました（「最近削除した項目」から30日間は戻せます）。${skipped}` };
     case "cancelled":
       return { done: false, message: "削除しませんでした。" };
     case "denied":
-      return { done: false, message: "写真へのアクセスが許可されていないため、削除できません。iPhoneの設定でworkRelayの写真を「フルアクセス」にしてください。" };
+      return { done: false, message: "写真へのアクセスが許可されていないため、削除できません。端末の設定でworkRelayの写真を「フルアクセス」にしてください。" };
     case "none":
       // 「限定」のアクセスは許可を広げればやり直せるので、控えを残す
       return { done: !result.limited, message: `削除する写真を特定できませんでした。端末には何もしていません。${limitedHint}` };
