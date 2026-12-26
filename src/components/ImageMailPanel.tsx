@@ -610,7 +610,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             {loadingPhotos ? <><i className="spin" aria-hidden="true" />読み込み中…</> : <><ImagePlus className="ic" aria-hidden="true" />写真を追加</>}
           </button>
         </div>
-        <p className="helper">{burstCamera ? "撮影後「写真を使用」を押すと、続けて次を撮れます。「キャンセル」で終わると、撮った写真を追加します。" : "「写真を撮る」は端末のカメラが開き、1枚ずつ追加します。"}</p>
+        <p className="helper">{burstCamera ? "撮影後「写真を使用」を押すと、続けて次を撮れます。「キャンセル」で終わると、撮った写真を追加します。" : "「写真を撮る」は1枚ずつ追加します。スマホ・タブレットではカメラが開き、パソコンではファイルを選びます。"}</p>
         {loadingPhotos && (
           <div className="imgmail-loading" role="status" aria-live="polite">
             <i className="spin" aria-hidden="true" />
@@ -627,7 +627,7 @@ export default function ImageMailPanel({ sharedId, shareError }: Props) {
             <div className="imgmail-sheet" role="dialog" aria-modal="true" aria-label="写真を追加する方法" onClick={(event) => event.stopPropagation()}>
               <p className="imgmail-sheet-cap">写真を追加する方法</p>
               <button type="button" className="imgmail-sheet-option" autoFocus onClick={() => void pickFromLibrary()}>写真ライブラリから選ぶ<small>写真アプリから複数選択できます</small></button>
-              <button type="button" className="imgmail-sheet-option" onClick={() => void openCamera()}>写真を撮る<small>{burstCamera ? "標準のカメラで続けて撮影して追加" : "端末のカメラで1枚ずつ撮影して追加"}</small></button>
+              <button type="button" className="imgmail-sheet-option" onClick={() => void openCamera()}>写真を撮る<small>{burstCamera ? "標準のカメラで続けて撮影して追加" : "1枚ずつ追加（パソコンではファイル選択）"}</small></button>
               <button type="button" className="imgmail-sheet-option" onClick={() => { setPickerOpen(false); filesInputRef.current?.click(); }}>ファイルから選ぶ<small>ファイルアプリや保存先のフォルダから</small></button>
               <button type="button" className="imgmail-sheet-cancel" onClick={() => setPickerOpen(false)}>キャンセル</button>
             </div>

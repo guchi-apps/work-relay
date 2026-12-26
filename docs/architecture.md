@@ -1164,8 +1164,12 @@ versionが変わると、pushトリガーでdevelop→mainのPRが自動作成�
 
 **対応端末はiPhone（縦向き）とiPad（全方向・分割表示可）**（#634）。`TARGETED_DEVICE_FAMILY = 1`（iPhone専用）だと、
 iPadではレイアウトに関係なく小さな縦長の窓（互換表示）になる。iPadの4方向は分割表示に対応するアプリの配信に必須で、
-`check-consistency.mjs`が照合する。iPadの画面幅ではWeb版の768px以上の配置が使われる。ホームバーの下まで描くため、
+`check-consistency.mjs`が照合する。Web版の配置は端末の種類ではなく窓の幅で決まる。幅768px以上ならPCと同じ配置、767px以下ならスマホ向けの配置で、
+iPadでもiPad mini（第6世代以降）の縦向き（幅744pt）や分割表示の狭い窓はスマホ向けになる。ホームバーの下まで描くため、
 下端に貼り付く要素には`env(safe-area-inset-bottom)`を足す。
+
+**アプリのウインドウは1つだけ**（#639。`WorkRelay-Info.plist`の`UIApplicationSupportsMultipleScenes`が`false`）。
+`PhotoBridge`・`PushBridge`は画面を1つだけ覚え、共有の取り込みも1画面の前提のため。他のアプリとの分割表示は使える。
 
 **TestFlight配布はGitHub Actions（macOSランナー）が自動で行う**（#336）。`deploy.yml`成功 → `ios-testflight-trigger.yml` →
 `ios-testflight.yml`（判定 → 署名・アーカイブ・アップロード → ASCでの処理待ち・内部グループ配布 → タグ`ios-testflight/<ビルド番号>`）。

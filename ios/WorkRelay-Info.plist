@@ -6,6 +6,11 @@
 	<array>
 		<string>ja</string>
 	</array>
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key>
+		<false/>
+	</dict>
 	<key>NSCameraUsageDescription</key>
 	<string>写真を撮ってメールで送るためにカメラを使います。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
