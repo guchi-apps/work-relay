@@ -11,7 +11,7 @@ enum AppConfig {
     static let authCallbackScheme = "workrelay"
 
     /// User-Agentの末尾に足す識別子（`WorkRelayIOS/1.0` の形）。サーバーログで見分けるためのもの。
-    /// Web側は画面内カメラの可否にだけ使う（`src/lib/camera-rules.ts`。#625）。既定の `Mobile/…` は残したまま足す
+    /// Web側の機能の有無は、これではなく差し込んだ目印・受け口で判定する。既定の `Mobile/…` は残したまま足す
     static var userAgentApplicationName: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
         return "Mobile/15E148 WorkRelayIOS/\(version)"

@@ -1,5 +1,5 @@
 /**
- * iOSアプリ（WKWebView）の写真選択と、送り終えた写真の端末からの削除（#603）。ブラウザ側で使う。
+ * iOSアプリ（WKWebView）の写真選択・標準カメラでの連続撮影（#633）と、送り終えた写真の端末からの削除（#603）。ブラウザ側で使う。
  * アプリは `ios/WorkRelay/PhotoBridge.swift` が `workrelayPhotos` を差し込む。ブラウザ・PWA・
  * 対応前のアプリには無いので、呼び出し側は `hasNativePhotos()` で従来の操作に切り替える。
  */
@@ -29,9 +29,15 @@ const STORAGE_KEY = "work-relay:image-mail-delete";
 
 type Message =
   | { action: "pick" }
+  | { action: "capture" }
   | { action: "read"; token: string }
   | { action: "sharedRefs"; shareId: string }
   | { action: "delete"; refs: PhotoRef[] };
+
+type PhotoToken = { token: string; name: string; ref?: PhotoRef };
+type NativePhotos = { files: File[]; refs: (PhotoRef | undefined)[]; failed: number };
+/** `denied`=カメラの許可が無い / `unavailable`=カメラが無い・開けない */
+type CaptureState = "finished" | "denied" | "unavailable";
 
 type Bridge = { postMessage(message: Message): Promise<unknown> };
 
@@ -44,6 +50,11 @@ export function hasNativePhotos(): boolean {
   return getBridge() !== null;
 }
 
+/** 標準カメラの連続撮影に対応したビルドか。対応前のアプリは`capture`を知らないので、目印で見分ける */
+export function hasNativeCamera(): boolean {
+  return hasNativePhotos() && (globalThis as { workrelayCameraBurst?: boolean }).workrelayCameraBurst === true;
+}
+
 function call<T>(message: Message): Promise<T> {
   const bridge = getBridge();
   if (!bridge) return Promise.reject(new Error("native photos are unavailable"));
@@ -51,8 +62,18 @@ function call<T>(message: Message): Promise<T> {
 }
 
 /** 標準の写真選択を開く。取りやめたときは空。読めなかった写真は`failed`に数える */
-export async function pickNativePhotos(): Promise<{ files: File[]; refs: (PhotoRef | undefined)[]; failed: number }> {
-  const { photos } = await call<{ photos: { token: string; name: string; ref?: PhotoRef }[] }>({ action: "pick" });
+export async function pickNativePhotos(): Promise<NativePhotos> {
+  const { photos } = await call<{ photos: PhotoToken[] }>({ action: "pick" });
+  return readPhotos(photos);
+}
+
+/** 標準のカメラを開き、「キャンセル」で終わるまでに撮った写真を受け取る */
+export async function captureNativePhotos(): Promise<NativePhotos & { state: CaptureState }> {
+  const { state, photos } = await call<{ state: CaptureState; photos: PhotoToken[] }>({ action: "capture" });
+  return { state, ...(await readPhotos(photos)) };
+}
+
+async function readPhotos(photos: PhotoToken[]): Promise<NativePhotos> {
   const files: File[] = [];
   const refs: (PhotoRef | undefined)[] = [];
   let failed = 0;
