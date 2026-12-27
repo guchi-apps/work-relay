@@ -9,7 +9,7 @@ Web/PWA・ショートカット・AndroidのWeb Share Targetはそのまま残�
 | 表示名 | workRelay |
 | Bundle ID | `com.gucchii.workrelay`（既存アプリ: issuedeck・kurashio・morrow・yoteiflow・AIDEiosと重ならない） |
 | 署名 | Automatic（Apple Developer Program のチーム `6AA3WFTR94`。他のiOSアプリと同じ） |
-| 対応 | iOS 18以上。iPhoneは縦向き、iPadは全方向（分割表示対応。幅767px以下の窓ではスマホ向けの配置になる） |
+| 対応 | iOS 18以上。iPhoneは縦向き、iPadは全方向（分割表示対応。幅767px以下の窓ではスマホ向けの配置になる。アプリ自体のウインドウは1つだけ） |
 | 認証シートの戻り先 | `workrelay://auth-callback`（Supabase・Googleの許可リダイレクトには**登録しない**。サーバーだけが返す） |
 | 共有拡張 | `WorkRelayShare`（Bundle ID `com.gucchii.workrelay.ShareExtension`）。共有シートの「workRelay」から写真・URL・文章を渡す（#318） |
 | App Group | `group.com.gucchii.workrelay`（アプリと共有拡張が取り込み待ちの内容を受け渡す。トークン・Cookieは置かない） |

@@ -66,6 +66,12 @@ export function checkConsistency() {
     problems.push("Debug/Release の両方に、iPadの4方向の指定がありません");
   }
 
+  // ウインドウは1つだけ（#639）。橋渡し（PhotoBridge・PushBridge）も共有の取り込みも1画面の前提で、
+  // 複数開けると撮影・写真選択が別のウインドウに出る。Xcodeの生成指定はtrueにするので使わない
+  if (!/<key>UIApplicationSupportsMultipleScenes<\/key>\s*<false\/>/.test(read("ios/WorkRelay-Info.plist")) || pbxproj.includes("UIApplicationSceneManifest_Generation")) {
+    problems.push("iOSアプリが複数ウインドウを開ける設定になっています（UIApplicationSupportsMultipleScenes は false）");
+  }
+
   // 戻り先スキームをOSへ登録する（CFBundleURLTypes）。生成Info.plistに部分plistを足す形で、Debug/Releaseの両方が指す。
   // 登録が無いと workrelay://auth-callback がアプリへ戻らず、Googleログインを完了できない
   const infoPlist = read("ios/WorkRelay-Info.plist");

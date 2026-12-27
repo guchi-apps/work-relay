@@ -29,6 +29,13 @@ export type ChangelogEntry = {
  */
 export const APP_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.16.1",
+    date: "2026-12-27",
+    changes: [
+      "写真追加の「写真を撮る」の説明文を、スマホ・タブレットではカメラが開き、パソコンではファイルを選ぶという実際の動作に合わせて分かりやすくしました。",
+    ],
+  },
+  {
     version: "2.16.0",
     date: "2026-12-26",
     changes: [
