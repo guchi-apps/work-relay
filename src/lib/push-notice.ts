@@ -15,7 +15,7 @@ import {
 /**
  * 新着記事のPush通知（#231）。VAPID鍵は環境変数（`VAPID_PUBLIC_KEY`・`VAPID_PRIVATE_KEY`・
  * `VAPID_SUBJECT`）で渡す。3つとも揃っていないときは機能ごと無効で、収集は通常どおり成功する。
- * **送れなくても例外を呼び出し側へ伝播させない**（`aide-bot-notice.ts`と同じ方針）。
+ * **送れなくても例外を呼び出し側へ伝播させない**。
  */
 
 interface VapidConfig {

@@ -171,6 +171,8 @@ GitHub Actions上の無人実行では、その場で確認を取る相手がい
   （`grep -oP '^\w+(?==)' .env.example` と `grep -oP "printf '%s\\\\n' \"\K\w+(?==)" .github/workflows/deploy.yml`
   を`comm`で突き合わせる。`DB_*`など組み立て元だけの変数は除く）。**gateは改行を含む値を送れない**ので、
   複数行の値はbase64の1行にしてアプリ側で戻す
+- **環境変数の配布をやめても、本番の`.env`の行は残る**（#647）。gateは`.env`を追加・更新するだけで
+  削除しないため、`deploy/pre-migrate.sh`の削除対象へキー名を足す
 - **定期実行のワークフローが動くのはデフォルトブランチ（`develop`）のファイルだけ**（#33）。
   `.github/workflows/collection-daily.yml`（旧`collection-weekly.yml`）のcronは`develop`へマージした時点で**本番に対して**
   動き始めるが、本番の`.env`へ値が入るのは`develop`→`main`のリリースがデプロイされたとき。

@@ -19,7 +19,7 @@ const DEFAULT_ACCESS_API_URL = "https://admin.gucchii.com";
  * `RESEARCH_DESK_ACCESS_APP_TOKEN`へ書き込んだもので、無ければ通信せず失敗として扱う
  * （＝一度も判定できないので全員拒否になる。未設定が「誰でも通す」に化けない）。
  * 再発行で古いトークンは即失効するため、401ならキャッシュを捨てて読み直し、1回だけ再試行する。
- * トークンの値はログへ出さない。旧`ALLOWED_GOOGLE_EMAILS`はフォールバックにしない。
+ * トークンの値はログへ出さない。
  */
 async function post(baseUrl: string, token: string, body: Parameters<AccessFetcher>[0]): Promise<Response> {
   return fetch(`${baseUrl.replace(/\/+$/, "")}/api/access/v1/decision`, {
