@@ -1136,18 +1136,16 @@ iOSアプリはWKWebViewなのでWeb Pushが動かない。同じ`notifyNewArtic
 - 環境変数は`APNS_KEY_ID`・`APNS_TEAM_ID`・`APNS_KEY_P8`（1Passwordの`apps/AppStoreConnect`を他アプリと共用。
   鍵はbase64の1行）。揃っていなければ設定画面は「準備待ち」で、収集は通常どおり成功する
 
-## バンプPRの自動マージ（#238）
+## 本番公開と版上げ
 
-バージョンbump PR（`release/vX.Y.Z` → `develop`）は、`release-develop-to-main.yml`が呼ぶ共有workflowが
-PR作成直後に`gh pr merge --auto --merge`を実行して、CI通過後に自動マージさせる。マージでpackage.jsonの
-versionが変わると、pushトリガーでdevelop→mainのPRが自動作成される。
+本番公開はissue-deckの「公開する」が進める（手順はissue-deckの`docs/multi-agent/release.md`「公開フロー」）。
+`develop`から`release/<番号>`ブランチとmain宛PRを作り、点検に通ると`release-flow-version.yml`を起動して、
+版ファイル・更新履歴・iOSの版番号だけの1コミットをそのブランチへ積む。版上げは`npm version`で行うため、
+更新履歴とiOSの版番号は`package.json`の`version`スクリプトで揃う。mainへマージして本番の稼働版を
+確かめた後、issue-deckが`release-sync/main-<SHA>`ブランチのPRでmainを`develop`へ戻す。
 
-- **前提は`develop`のブランチ保護。** GitHub Auto-mergeは必須ステータスチェックが無いブランチでは
-  「既にマージ可能」として有効化を断られる（`Pull request is in clean status`）。v1.16.0のバンプPR（#236）は
-  これでCI完了後も約23分手動マージ待ちになった
-- 設定値（dayspan・issue-deckと同じ）: 必須チェック`lint-and-build`・strict=false・enforce_admins=false・
-  レビュー必須なし・force push/削除禁止。`main`は別途ruleset（`protect main`）で保護している
-- 確認: `gh api repos/guchi-apps/work-relay/branches/develop/protection`
+`develop`のブランチ保護は必須チェック`lint-and-build`（#238）。CIのジョブ名を変えたら必須チェック名も合わせる。
+確認: `gh api repos/guchi-apps/work-relay/branches/develop/protection`
 
 ## iOSアプリ（`ios/`、#317）
 

@@ -262,12 +262,9 @@ Secretsや環境変数／課金・決済／大規模な依存関係の更新／`
   （guchi-apps/issue-deck#4680）、新しいタグに存在しないため、上げるとワークフローの読み込みが失敗する。
   タグ配布の対象からも外れている。**消すのもまだ行わない**——issue-deckのシークレット同期の一覧が
   このファイルの有無（`hasClaudeWorkflow`）で対象を絞っている
-- `release-develop-to-main.yml` … バージョンbump PRと develop→main のPR作成。
-  **バンプPRの自動マージは`develop`のブランチ保護（必須チェック`lint-and-build`）が前提**（#238）。
-  保護が無いと共有workflowの`gh pr merge --auto`が`Pull request is in clean status`で失敗し、
-  バンプPRが手動マージ待ちのまま止まる（run自体は成功するため気付きにくい）。バンプPRは対応Issueが
-  無いので`claude-review-develop.yml`側の自動マージも働かない。CIのジョブ名を変えたら保護の
-  必須チェック名も合わせる。設定値は`docs/architecture.md`の「バンプPRの自動マージ」を参照
+- `release-flow-version.yml` … 本番公開の版上げ（`package.json`・更新履歴・iOSの版番号の1コミット）。
+  公開はissue-deckの「公開する」が`release/<番号>`ブランチとmain宛PRを作って進め、このワークフローは
+  issue-deckがそのブランチへ起動する。詳細は`docs/architecture.md`の「本番公開と版上げ」
 - `version-tag-check.yml` … バージョンの上げ忘れをmain宛PRで落とす。**消さないこと**——
   初回の`main`マージが作った`vX.Y.Z`タグと同じバージョンのまま2回目のリリースを出すと、
   `deploy.yml`のタグ作成が落ちて本番デプロイが止まる（guchi-apps/issue-deck#2378）
