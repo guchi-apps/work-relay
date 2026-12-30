@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // XcodeプロジェクトのMARKETING_VERSIONを package.json の version に合わせる（#920）。
-// package.json の `version` lifecycleスクリプトから呼ばれ、リリースのバンプPR
-// （release-develop-to-main.yml）で package.json と一緒に pbxproj も更新される（#338。IssueDeckと同じ方式）。
+// package.json の `version` lifecycleスクリプトから呼ばれ、本番公開の版上げ
+// （release-flow-version.yml）で package.json と一緒に pbxproj も更新される（#338。IssueDeckと同じ方式）。
 // 共有ワークフローは依存をインストールしないため、Node標準モジュールだけで書くこと。
 // 手で揃えたいときも実行できる。冪等で、リポジトリルート・ios/ のどちらからでも動く。
 //

@@ -3,7 +3,7 @@
  * `npm version` の lifecycle 用: 更新履歴（src/lib/changelog.ts）の先頭へ新バージョンの
  * エントリを追加する（#1764）。
  *
- * develop→mainのリリースフロー（`reusable-release-develop-to-main.yml`）は、developへ
+ * 本番公開の版上げ（issue-deckの`reusable-release-flow-version.yml`）は、developへ
  * 取り込まれた差分から利用者向けの文面を2種類生成し、環境変数で渡してくる。
  *
  * - `RELEASE_CHANGELOG` — 何が変わったか（#800）

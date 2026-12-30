@@ -109,7 +109,7 @@ export function checkConsistency() {
   }
 
   // 版番号（MARKETING_VERSION）が package.json の version と揃っている（sync-version.mjs で揃える）。
-  // リリースのバンプPRで version が先に動くため、CI（pnpm test）では見ず、配布スクリプトだけが見る
+  // 公開の版上げ以外（手元の npm version など）で version が先に動きうるため、CI（pnpm test）では見ず、配布スクリプトだけが見る
   const { version } = JSON.parse(read("package.json"));
   for (const m of process.env.IOS_CHECK_VERSION === "1" ? pbxproj.matchAll(/MARKETING_VERSION = ([^;]+);/g) : []) {
     if (m[1] !== version) problems.push(`MARKETING_VERSION(${m[1]}) が package.json の version(${version}) と違います。node ios/scripts/sync-version.mjs を実行してください`);
