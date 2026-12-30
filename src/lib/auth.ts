@@ -32,7 +32,7 @@ export async function getCurrentUser(): Promise<CurrentUserResult> {
     return { status: "unauthenticated" };
   }
 
-  // 許可はStatusHubの共通アクセス設定で判定する（旧ALLOWED_GOOGLE_EMAILSは使わない）。
+  // 許可はStatusHubの共通アクセス設定で判定する。
   const email = data.user?.email;
   if (!email || !(await decideAccess(toAccessSubject(data.user))).allowed) {
     return { status: "unauthenticated" };

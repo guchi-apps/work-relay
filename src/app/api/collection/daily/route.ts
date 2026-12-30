@@ -1,12 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { hasCollectionCronSecret } from "@/lib/internal-auth";
-import { notifyNewCandidates } from "@/lib/aide-bot-notice";
 import { notifyNewArticlesPush } from "@/lib/push-notice";
 import { findTodaysDailyRun, runDailyCollection } from "@/lib/collection";
 import { enqueueCollectionSearch } from "@/lib/collection-search";
 import { ensureAllQueryRefreshes } from "@/lib/collection-policy-proposal";
-import { getRequestOrigin } from "@/lib/request-origin";
 
 export const runtime = "nodejs";
 
@@ -29,7 +27,6 @@ export async function POST(request: Request) {
   await ensureAllQueryRefreshes();
   try {
     const result = await runDailyCollection();
-    await notifyNewCandidates(result, `${getRequestOrigin(request)}/dashboard`);
     await notifyNewArticlesPush(result.insertedCount);
     return NextResponse.json({ ...result, collectionSearch });
   } catch (error) {
