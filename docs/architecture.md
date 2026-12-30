@@ -31,7 +31,6 @@ TypeScript + Tailwind CSS v4 + Prisma 6（MariaDB）+ Supabase Auth（Google）�
   変更なしで保護対象に入る
 - ログイン可否はStatusHubの共通アクセス設定（`POST /api/access/v1/decision`）で判定する（#281）。
   `src/lib/access/`が30秒キャッシュ、取得失敗時は最大5分だけ直前の判定を使い、超過・未判定は拒否する。
-  **旧`ALLOWED_GOOGLE_EMAILS`は判定にもフォールバックにも使わない**（残るのは検証後に整理する旧設定）。
   アプリ別トークンはissue-deckの共有トークン`RESEARCH_DESK_ACCESS_APP_TOKEN`から読み、401なら読み直して
   1回再試行する。`src/instrumentation.ts`が4分ごとにハートビートを送る（管理画面の「反映済み」の根拠）。
   DBにユーザーテーブルは持たない。管理画面に入れないときの復旧はstatus-hubの`scripts/access-recover.mjs`
@@ -566,9 +565,7 @@ AIDE側がマージされるまでエンドツーエンドの送信は動かな�
 - **送信APIは`/api/internal/*`と違う認証にしている。** `/api/internal/weekly-report`はAIDE→
   Research Desk方向（共有シークレット）だが、`/api/image-mail/send`はブラウザ→Research Desk
   サーバー方向のため`getCurrentUser()`によるSupabaseセッション認証を使う。Research Desk→AIDE
-  方向の送信先設定は`AIDE_IMAGE_MAIL_URL`/`AIDE_IMAGE_MAIL_TOKEN`で、`src/lib/aide-bot-notice.ts`
-  （aide-bot＝通知窓口、`AIDE_BOT_*`）とは別のAIDE本体向けの環境変数。名前が紛らわしいので、
-  「aide-bot」と「AIDE本体（Gmail送信等を持つ側）」を混同しないこと
+  方向の送信先設定は`AIDE_IMAGE_MAIL_URL`/`AIDE_IMAGE_MAIL_TOKEN`
 - 画像・ZIPはRoute Handler側でもメモリ上のFormDataのまま中継するだけで、ディスク・DBへは
   一切書き込んでいない（受け入れ条件「画像は送信後も保存されない」に対応）
 
@@ -987,11 +984,7 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
   この変更のデプロイでワーカーも入れ替わる（gateがecosystemの両方のプロセスを`pm2 delete`する）
 - 積むのは`POST /api/collection/daily`の**先頭**（RSS収集より前）。RSS収集が例外で落ちても収集ジョブは
   積まれ、積めなくてもRSS収集の結果は成功のまま返す（応答の`collectionSearch`は`queued`・
-  `already_queued`・`failed`）。**新着通知（`notifyNewCandidates()`）は収集ジョブの取り込みでも送る
-  （#216）。** cron起点のRSS収集完了時（`/api/collection/daily`）と同じ週のdedupeKeyで上書きするため、
-  同じ週に両方が完了しても通知は1件にまとまる。**0件でも完了を通知する**——収集そのものが動いたことを
-  AIDE Bot経由で確認できるようにするため、Issue #216の要件どおりRSS収集と揃えた。AIDE経由の週報登録
-  （`importWeeklyReport()`単体を呼ぶ`/api/internal/weekly-report`）は今回も呼んでいない
+  `already_queued`・`failed`）。
 - **結果の検証は寛容側に倒す**。記事の必須項目（事業・題名・URL・媒体名）が欠けた要素、`http(s)`以外のURL、
   512文字を超えるURL（`normalizedUrl`に収まらず登録で例外になる）は落として続ける。返ってきた記事が
   1件以上あるのに**1件も読めなかった**ときだけ`INVALID_OUTPUT`にする（形が壊れている可能性が高く、
@@ -1121,8 +1114,7 @@ Web Pushで「新着記事がN件あります」を送る。0件の日は送ら�
   設定画面は「準備待ち」を表示し、収集は通常どおり成功する。鍵は`npx web-push generate-vapid-keys`で
   作って1Passwordの`research-desk`アイテムへ入れ、`sync-secrets`で同期する。**鍵を作り直すと既存の
   購読はすべて無効になる**（各端末でオンにし直す）
-- **通知の送信失敗は収集の成否に影響させない。** `notifyNewArticlesPush()`は例外を握り、既存の
-  aide-bot通知（`notifyNewCandidates()`）とは独立して動く
+- **通知の送信失敗は収集の成否に影響させない。** `notifyNewArticlesPush()`は例外を握る
 - iPhoneはホーム画面に追加したアプリ（iOS 16.4以降）でのみ受け取れる
 - 判定ロジックはPrisma非依存の`src/lib/push-rules.ts`に置き`pnpm test`で検証する
 

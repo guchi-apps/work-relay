@@ -3,9 +3,8 @@ import { buildImageMailZipFileName } from "@/lib/image-mail-zip-filename";
 import { recordSendLog } from "@/lib/send-log";
 import { getSharedToken } from "@/lib/shared-token";
 
-// research-desk→AIDE方向。aide-botへの通知（src/lib/aide-bot-notice.ts）と同じく、
-// research-desk側が持つのは「AIDEのベースURL・トークン」だけの薄いクライアント。
-// パス（/api/image-mail/send）はAIDE_BOT_URLと同じ流儀でコード側が足す（#102）。
+// research-desk→AIDE方向。research-desk側が持つのは「AIDEのベースURL・トークン」だけの
+// 薄いクライアント。パス（/api/image-mail/send）はコード側が足す（#102）。
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
