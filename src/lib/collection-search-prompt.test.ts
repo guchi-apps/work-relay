@@ -11,28 +11,29 @@ import {
   COLLECTED_INFORMATION_TYPES,
   parseCollectionSearchPayload,
 } from "./collection-search-prompt.ts";
-import { DEFAULT_BUSINESSES, matchExcludeKeyword } from "./business-defs.ts";
+import { matchExcludeKeyword } from "./business-defs.ts";
+import { TEST_BUSINESSES } from "./test-businesses.ts";
 
 // JSTで2026-09-21 12:00
 const NOW = new Date("2026-09-21T03:00:00Z");
 
 function article(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
-    business: "EXTERIOR",
+    business: "GARDEN",
     informationType: "NEW_PRODUCT",
-    title: "宅配ボックスの新商品を発表",
+    title: "プランターの新商品を発表",
     url: "https://example.com/news/1",
     sourceName: "サンプル通信",
     publisher: "サンプル社",
     isPrimarySource: true,
     publishedAt: "2026-09-19T00:00:00+09:00",
     occurredAt: null,
-    summary: "戸建て向けの宅配ボックスを発売する。",
+    summary: "家庭向けのプランターを発売する。",
     implications: "自社の競合製品として比較する。",
     importance: "HIGH",
     targetCompany: "サンプル社",
-    targetProduct: "新型ボックス",
-    keywords: ["宅配ボックス"],
+    targetProduct: "新型プランター",
+    keywords: ["プランター"],
     tags: ["新商品"],
     periodScope: "IN_SCOPE",
     extractedMetrics: [{ name: "想定価格", value: "48,000円" }],
@@ -42,85 +43,76 @@ function article(overrides: Record<string, unknown> = {}): Record<string, unknow
 
 describe("buildCollectionSearchPrompt", () => {
   it("外国語の記事でも要約を日本語で書かせる（#394）", () => {
-    assert.ok(buildCollectionSearchPrompt(NOW).includes("必ず日本語で書きます"));
+    assert.ok(buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES).includes("必ず日本語で書きます"));
   });
 
   it("区分の数を展開して書く（#536）", () => {
-    const prompt = buildCollectionSearchPrompt(NOW);
-    assert.ok(prompt.includes(`下記の${DEFAULT_BUSINESSES.length}区分に関する`));
+    const prompt = buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES);
+    assert.ok(prompt.includes(`下記の${TEST_BUSINESSES.length}区分に関する`));
     assert.ok(!prompt.includes("${"), "展開されないプレースホルダが残っていない");
   });
 
   it("今日の日付・対象期間・件数の上限・事業の観点を含める", () => {
-    const prompt = buildCollectionSearchPrompt(NOW);
+    const prompt = buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES);
     assert.ok(prompt.includes("2026-09-21"), "今日");
     assert.ok(prompt.includes("2026-09-14"), "7日前");
     assert.ok(prompt.includes(`事業ごとに${COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS}件まで`));
     assert.ok(prompt.includes(`合計${COLLECTION_SEARCH_ARTICLE_LIMIT}件まで`));
-    assert.ok(prompt.includes("宅配ボックス"));
-    assert.ok(prompt.includes("マルチロッカー"));
+    assert.ok(prompt.includes("プランター"));
+    assert.ok(prompt.includes("フライパン"));
     assert.ok(prompt.includes("古い記事で件数を埋めない"));
     assert.ok(prompt.includes("査読論文・行政調査"));
     assert.ok(prompt.includes("公開SNS"));
   });
 
-  it("AI関連は大きな変更点だけに絞り、他の区分より少ない上限にする（#424）", () => {
-    const prompt = buildCollectionSearchPrompt(NOW);
-    assert.ok(prompt.includes(`AI関連は${articleLimitFor("AI")}件までにします`));
-    assert.ok(articleLimitFor("AI") < COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
-    assert.equal(articleLimitFor("EXTERIOR"), COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
+  it("区分に件数の上限があれば、共通の件数より少ない上限を書く（#424）", () => {
+    const prompt = buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES);
+    assert.ok(prompt.includes(`技術動向は${articleLimitFor(TEST_BUSINESSES, "TREND")}件までにします`));
+    assert.ok(articleLimitFor(TEST_BUSINESSES, "TREND") < COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
+    assert.equal(articleLimitFor(TEST_BUSINESSES, "GARDEN"), COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
+    assert.ok(!prompt.includes("園芸事業は5件"), "上限の指定が無い区分は書かない");
   });
 
-  it("区分別の固定ルールはプロンプトに直書きせず、判定基準として渡す（#551）", () => {
-    const prompt = buildCollectionSearchPrompt(NOW);
-    assert.ok(!prompt.includes("他の基準・調整指示より優先"));
-    assert.ok(!prompt.includes("Geminiの記事は採用しません"));
-    const withPolicy = buildCollectionSearchPrompt(NOW, { AI: { policy: DEFAULT_BUSINESSES[2].defaultPolicy, instruction: null, rejectedArticles: [], existingArticles: [] } });
-    assert.ok(withPolicy.includes("Geminiが主題の記事は採用しない"));
+  it("区分別の条件はプロンプトに直書きせず、判定基準として渡す（#551）", () => {
+    const policy = TEST_BUSINESSES[0].defaultPolicy;
+    assert.ok(!buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES).includes("娯楽の話題は採用しない"));
+    const withPolicy = buildCollectionSearchPrompt(NOW, { GARDEN: { policy, instruction: null, rejectedArticles: [], existingArticles: [] } }, TEST_BUSINESSES);
+    assert.ok(withPolicy.includes("娯楽の話題は採用しない"));
     assert.ok(withPolicy.includes("区分ごとの判定基準（利用者が決めた条件"));
   });
 
-  it("初期値の判定基準には、移した固定ルールと旧・除外キーワードが入っている（#551）", () => {
-    const [exterior, locker, ai] = DEFAULT_BUSINESSES;
-    assert.ok(exterior.defaultPolicy.includes("サインポスト株式会社"));
-    assert.ok(exterior.defaultPolicy.includes("題名や発表元に次の語を含む記事は採用しない: ポストシーズン、"));
-    assert.ok(locker.defaultPolicy.includes("新しい要素（新しい機能・形態・使い方・事業モデル）"));
-    assert.ok(ai.defaultPolicy.includes("Gemini、ジェミニ"));
-    for (const def of DEFAULT_BUSINESSES) assert.deepEqual(def.excludeKeywords, []);
-  });
-
   it("URLを推測で作らせない", () => {
-    assert.ok(buildCollectionSearchPrompt(NOW).includes("URLを推測で作らない"));
+    assert.ok(buildCollectionSearchPrompt(NOW, undefined, TEST_BUSINESSES).includes("URLを推測で作らない"));
   });
 
   it("不採用記事と調整指示を事業ごとの基準として渡す", () => {
     const prompt = buildCollectionSearchPrompt(NOW, {
-      EXTERIOR: { policy: "宅配は人事記事を採用しない", instruction: "ポスト社長を避ける", rejectedArticles: [{ title: "ポスト社長に就任", reason: null }], existingArticles: [{ title: "既存の宅配記事", summary: "既存要約", url: "https://example.com/delivery" }] },
-      LOCKER: { policy: "ロッカーは芸能記事を採用しない", instruction: "俳優の話題を避ける", rejectedArticles: [{ title: "俳優がロッカーを利用", reason: null }], existingArticles: [] },
-    });
-    assert.ok(prompt.includes("宅配は人事記事を採用しない"));
-    assert.ok(prompt.includes("ポスト社長を避ける"));
-    assert.ok(prompt.includes("ポスト社長に就任"));
-    assert.ok(prompt.includes("ロッカーは芸能記事を採用しない"));
+      GARDEN: { policy: "園芸は人事記事を採用しない", instruction: "社長人事を避ける", rejectedArticles: [{ title: "新社長に就任", reason: null }], existingArticles: [{ title: "既存の園芸記事", summary: "既存要約", url: "https://example.com/garden" }] },
+      KITCHEN: { policy: "調理器具は芸能記事を採用しない", instruction: "俳優の話題を避ける", rejectedArticles: [{ title: "俳優が鍋を利用", reason: null }], existingArticles: [] },
+    }, TEST_BUSINESSES);
+    assert.ok(prompt.includes("園芸は人事記事を採用しない"));
+    assert.ok(prompt.includes("社長人事を避ける"));
+    assert.ok(prompt.includes("新社長に就任"));
+    assert.ok(prompt.includes("調理器具は芸能記事を採用しない"));
     assert.ok(prompt.includes("俳優の話題を避ける"));
-    assert.ok(prompt.includes("俳優がロッカーを利用"));
-    assert.ok(prompt.includes("既存の宅配記事"));
+    assert.ok(prompt.includes("俳優が鍋を利用"));
+    assert.ok(prompt.includes("既存の園芸記事"));
   });
 
   it("不採用記事に理由が添えられていれば、その理由も渡す（#194）", () => {
     const prompt = buildCollectionSearchPrompt(NOW, {
-      EXTERIOR: { policy: "宅配の基準", instruction: null, rejectedArticles: [{ title: "ポスト社長に就任", reason: "宅配と無関係な人事記事のため" }], existingArticles: [] },
-      LOCKER: { policy: "ロッカーの基準", instruction: null, rejectedArticles: [{ title: "俳優がロッカーを利用", reason: null }], existingArticles: [] },
-    });
-    assert.ok(prompt.includes("ポスト社長に就任（理由: 宅配と無関係な人事記事のため）"));
-    assert.ok(prompt.includes("俳優がロッカーを利用"));
-    assert.ok(!prompt.includes("俳優がロッカーを利用（理由:"));
+      GARDEN: { policy: "園芸の基準", instruction: null, rejectedArticles: [{ title: "新社長に就任", reason: "園芸と無関係な人事記事のため" }], existingArticles: [] },
+      KITCHEN: { policy: "調理器具の基準", instruction: null, rejectedArticles: [{ title: "俳優が鍋を利用", reason: null }], existingArticles: [] },
+    }, TEST_BUSINESSES);
+    assert.ok(prompt.includes("新社長に就任（理由: 園芸と無関係な人事記事のため）"));
+    assert.ok(prompt.includes("俳優が鍋を利用"));
+    assert.ok(!prompt.includes("俳優が鍋を利用（理由:"));
   });
 });
 
 describe("buildCollectionSearchSchema", () => {
   it("記事の全項目をrequiredにし、余計なキーを許さない（構造化出力の制約）", () => {
-    const schema = buildCollectionSearchSchema() as { required: string[]; additionalProperties: boolean; properties: { articles: { maxItems: number; items: { required: string[]; properties: Record<string, unknown> } } } };
+    const schema = buildCollectionSearchSchema(TEST_BUSINESSES) as { required: string[]; additionalProperties: boolean; properties: { articles: { maxItems: number; items: { required: string[]; properties: Record<string, unknown> } } } };
     assert.equal(schema.additionalProperties, false);
     assert.deepEqual(schema.required, ["articles", "nextPolicies", "searchReport"]);
     const items = schema.properties.articles.items;
@@ -128,10 +120,10 @@ describe("buildCollectionSearchSchema", () => {
     assert.deepEqual([...items.required].sort(), Object.keys(items.properties).sort());
   });
 
-  it("区分のenumはマスタの区分（AI関連を含む）と一致し、nextPoliciesも区分で縛る", () => {
-    const schema = buildCollectionSearchSchema() as { properties: { articles: { items: { properties: { business: { enum: string[] } } } }; nextPolicies: { items: { properties: { business: { enum: string[] } } } } } };
-    assert.deepEqual(schema.properties.articles.items.properties.business.enum, ["EXTERIOR", "LOCKER", "AI"]);
-    assert.deepEqual(schema.properties.nextPolicies.items.properties.business.enum, ["EXTERIOR", "LOCKER", "AI"]);
+  it("区分のenumはマスタの区分（全区分）と一致し、nextPoliciesも区分で縛る", () => {
+    const schema = buildCollectionSearchSchema(TEST_BUSINESSES) as { properties: { articles: { items: { properties: { business: { enum: string[] } } } }; nextPolicies: { items: { properties: { business: { enum: string[] } } } } } };
+    assert.deepEqual(schema.properties.articles.items.properties.business.enum, ["GARDEN", "KITCHEN", "TREND"]);
+    assert.deepEqual(schema.properties.nextPolicies.items.properties.business.enum, ["GARDEN", "KITCHEN", "TREND"]);
   });
 
   it("情報種別は週報登録APIと同じ12種類", () => {
@@ -150,7 +142,7 @@ describe("buildCollectionSearchSchema", () => {
       if (isObjectType && (schema.properties === undefined || schema.additionalProperties !== false)) openObjects.push(path);
       for (const [key, child] of Object.entries(schema)) walk(child, `${path}.${key}`);
     };
-    walk(buildCollectionSearchSchema(), "$");
+    walk(buildCollectionSearchSchema(TEST_BUSINESSES), "$");
     assert.deepEqual(openObjects, []);
   });
 });
@@ -163,7 +155,7 @@ describe("実行上限", () => {
 
 describe("parseCollectionSearchPayload", () => {
   it("正しい応答を受け入れ、数値の配列を項目名→値へ畳む", () => {
-    const result = parseCollectionSearchPayload({ articles: [article()] });
+    const result = parseCollectionSearchPayload({ articles: [article()] }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.found, 1);
@@ -173,14 +165,14 @@ describe("parseCollectionSearchPayload", () => {
   });
 
   it("記事が0件でも成功にする（該当が無い日がありうる）", () => {
-    const result = parseCollectionSearchPayload({ articles: [] });
+    const result = parseCollectionSearchPayload({ articles: [] }, TEST_BUSINESSES);
     assert.deepEqual(result, { ok: true, articles: [], found: 0, dropped: 0, nextPolicies: {}, searchReport: { checkedRegions: [], checkedSources: [], checkedThemes: [] } });
   });
 
   it("オブジェクトでない・articlesが配列でない応答は失敗", () => {
-    assert.equal(parseCollectionSearchPayload(null).ok, false);
-    assert.equal(parseCollectionSearchPayload([]).ok, false);
-    assert.equal(parseCollectionSearchPayload({ articles: "x" }).ok, false);
+    assert.equal(parseCollectionSearchPayload(null, TEST_BUSINESSES).ok, false);
+    assert.equal(parseCollectionSearchPayload([], TEST_BUSINESSES).ok, false);
+    assert.equal(parseCollectionSearchPayload({ articles: "x" }, TEST_BUSINESSES).ok, false);
   });
 
   it("必須項目の欠け・http(s)以外・長すぎるURLの記事だけを落とし、残りは取り込む", () => {
@@ -194,7 +186,7 @@ describe("parseCollectionSearchPayload", () => {
         article({ business: "OTHER" }),
         "文字列",
       ],
-    });
+    }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
     assert.equal(result.articles.length, 1);
@@ -203,34 +195,34 @@ describe("parseCollectionSearchPayload", () => {
   });
 
   it("返ってきた記事がすべて読めないときは失敗にする（0件の成功と区別するため）", () => {
-    const result = parseCollectionSearchPayload({ articles: [article({ url: "not a url" }), article({ title: null })] });
+    const result = parseCollectionSearchPayload({ articles: [article({ url: "not a url" }), article({ title: null })] }, TEST_BUSINESSES);
     assert.equal(result.ok, false);
   });
 
   it("事業ごと・全体の上限を超えた分を、返ってきた順に落とす", () => {
-    const delivery = Array.from({ length: 7 }, (_, index) => article({ url: `https://example.com/d${index}` }));
-    const locker = Array.from({ length: 7 }, (_, index) => article({ business: "LOCKER", url: `https://example.com/l${index}` }));
-    const result = parseCollectionSearchPayload({ articles: [...delivery, ...locker] });
+    const garden = Array.from({ length: 7 }, (_, index) => article({ url: `https://example.com/d${index}` }));
+    const kitchen = Array.from({ length: 7 }, (_, index) => article({ business: "KITCHEN", url: `https://example.com/l${index}` }));
+    const result = parseCollectionSearchPayload({ articles: [...garden, ...kitchen] }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.equal(result.articles.filter((item) => item.business === "EXTERIOR").length, COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
-    assert.equal(result.articles.filter((item) => item.business === "LOCKER").length, COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
+    assert.equal(result.articles.filter((item) => item.business === "GARDEN").length, COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
+    assert.equal(result.articles.filter((item) => item.business === "KITCHEN").length, COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS);
     assert.equal(result.articles.length, COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS * 2);
     assert.equal(result.articles[0].url, "https://example.com/d0");
     assert.equal(result.dropped, 4);
   });
 
-  it("AI関連は区分別の上限（3件）で落とす（#424）", () => {
-    const ai = Array.from({ length: 5 }, (_, index) => article({ business: "AI", url: `https://example.com/a${index}` }));
-    const result = parseCollectionSearchPayload({ articles: ai });
+  it("区分に指定した件数は区分別の上限（3件）で落とす（#424）", () => {
+    const ai = Array.from({ length: 5 }, (_, index) => article({ business: "TREND", url: `https://example.com/a${index}` }));
+    const result = parseCollectionSearchPayload({ articles: ai }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.equal(result.articles.length, articleLimitFor("AI"));
-    assert.equal(result.dropped, 5 - articleLimitFor("AI"));
+    assert.equal(result.articles.length, articleLimitFor(TEST_BUSINESSES, "TREND"));
+    assert.equal(result.dropped, 5 - articleLimitFor(TEST_BUSINESSES, "TREND"));
   });
 
   it("不正な日付はnullにして記事は残し、列挙外の値は既定値へ倒す", () => {
-    const result = parseCollectionSearchPayload({ articles: [article({ publishedAt: "昨日", occurredAt: "2026-13-45", informationType: "???", importance: "URGENT", periodScope: "?" })] });
+    const result = parseCollectionSearchPayload({ articles: [article({ publishedAt: "昨日", occurredAt: "2026-13-45", informationType: "???", importance: "URGENT", periodScope: "?" })] }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
     const [item] = result.articles;
@@ -242,25 +234,25 @@ describe("parseCollectionSearchPayload", () => {
   });
 
   it("数値は旧来のオブジェクトの形でも受け、上限を超えたら捨てる", () => {
-    const legacy = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: { 台数: 120, 入れ子: { a: 1 } } })] });
+    const legacy = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: { 台数: 120, 入れ子: { a: 1 } } })] }, TEST_BUSINESSES);
     assert.ok(legacy.ok);
     if (legacy.ok) assert.deepEqual(legacy.articles[0].extractedMetrics, { 台数: "120" });
 
     const tooMany = Array.from({ length: 31 }, (_, index) => ({ name: `項目${index}`, value: "1" }));
-    const capped = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: tooMany })] });
+    const capped = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: tooMany })] }, TEST_BUSINESSES);
     assert.ok(capped.ok);
     if (capped.ok) assert.equal(capped.articles[0].extractedMetrics, null);
 
-    const empty = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: [] })] });
+    const empty = parseCollectionSearchPayload({ articles: [article({ extractedMetrics: [] })] }, TEST_BUSINESSES);
     assert.ok(empty.ok);
     if (empty.ok) assert.equal(empty.articles[0].extractedMetrics, null);
   });
 
   it("キーワード・タグは文字列だけを、件数と長さを切って残す", () => {
-    const result = parseCollectionSearchPayload({ articles: [article({ keywords: ["宅配", 1, "", "x".repeat(300)], tags: "文字列" })] });
+    const result = parseCollectionSearchPayload({ articles: [article({ keywords: ["園芸", 1, "", "x".repeat(300)], tags: "文字列" })] }, TEST_BUSINESSES);
     assert.ok(result.ok);
     if (!result.ok) return;
-    assert.deepEqual(result.articles[0].keywords, ["宅配", "x".repeat(100)]);
+    assert.deepEqual(result.articles[0].keywords, ["園芸", "x".repeat(100)]);
     assert.deepEqual(result.articles[0].tags, []);
   });
 
@@ -268,40 +260,40 @@ describe("parseCollectionSearchPayload", () => {
     const result = parseCollectionSearchPayload({
       articles: [],
       nextPolicies: [
-        { business: "AI", policy: "AIの基準", explanation: " 不採用の傾向を足しました " },
-        { business: "LOCKER", policy: "ロッカーの基準" },
-        { business: "EXTERIOR", policy: "  " },
+        { business: "TREND", policy: "AIの基準", explanation: " 不採用の傾向を足しました " },
+        { business: "KITCHEN", policy: "調理器具の基準" },
+        { business: "GARDEN", policy: "  " },
         { business: "UNKNOWN", policy: "x" },
         "壊れた要素",
       ],
-    });
+    }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.deepEqual(result.nextPolicies, { AI: { policy: "AIの基準", explanation: "不採用の傾向を足しました" }, LOCKER: { policy: "ロッカーの基準", explanation: null } });
+    assert.deepEqual(result.nextPolicies, { TREND: { policy: "AIの基準", explanation: "不採用の傾向を足しました" }, KITCHEN: { policy: "調理器具の基準", explanation: null } });
   });
 
-  it("AI関連の記事も区分ごとの上限つきで受ける", () => {
-    const ai = Array.from({ length: 7 }, (_, index) => article({ business: "AI", url: `https://example.com/a${index}` }));
-    const result = parseCollectionSearchPayload({ articles: ai });
+  it("上限を指定した区分の記事も区分ごとの上限つきで受ける", () => {
+    const ai = Array.from({ length: 7 }, (_, index) => article({ business: "TREND", url: `https://example.com/a${index}` }));
+    const result = parseCollectionSearchPayload({ articles: ai }, TEST_BUSINESSES);
     assert.equal(result.ok, true);
     if (!result.ok) return;
-    assert.equal(result.articles.length, articleLimitFor("AI"));
+    assert.equal(result.articles.length, articleLimitFor(TEST_BUSINESSES, "TREND"));
   });
 });
 
 describe("旧・除外キーワード（#452。#551で判定基準へ移し、検索語の初回の作り直しまでの移行期間だけ効く）", () => {
-  const exterior = { ...DEFAULT_BUSINESSES[0], excludeKeywords: ["ポストシーズン", "ポストはがき"] };
-  const businesses = [exterior, ...DEFAULT_BUSINESSES.slice(1)];
+  const garden = { ...TEST_BUSINESSES[0], excludeKeywords: ["星占い", "絵はがき"] };
+  const businesses = [garden, ...TEST_BUSINESSES.slice(1)];
 
   it("除外語に当たる記事は取り込まず、全件が当たっても失敗にしない", () => {
-    const result = parseCollectionSearchPayload({ articles: [article({ title: "大谷翔平 ポストシーズンの結果" })] }, businesses);
+    const result = parseCollectionSearchPayload({ articles: [article({ title: "今週の星占いの結果" })] }, businesses);
     assert.equal(result.ok, true);
     if (result.ok) assert.equal(result.articles.length, 0);
   });
 
   it("除外語に当たらない記事は残り、全角半角の違いは区別しない", () => {
-    const result = parseCollectionSearchPayload({ articles: [article({ title: "ポストはがきの値上げ" }), article({ url: "https://example.com/news/2" })] }, businesses);
+    const result = parseCollectionSearchPayload({ articles: [article({ title: "絵はがきの値上げ" }), article({ url: "https://example.com/news/2" })] }, businesses);
     assert.equal(result.ok && result.articles.length, 1);
-    assert.equal(matchExcludeKeyword(["Ｘのポスト"], "xのポストで話題"), "Ｘのポスト");
+    assert.equal(matchExcludeKeyword(["Ｘの投稿"], "xの投稿で話題"), "Ｘの投稿");
   });
 });

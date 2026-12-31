@@ -22,8 +22,8 @@ model Clip {
   @@map("clips")
 }
 
-/// 事業区分のマスタ（エクステリア／ロッカー／AI関連）。区分の増減はこの表で行う。
-/// 初期値は`20261101120000_industry_business_master`が投入し、コード側の`DEFAULT_BUSINESSES`と揃える。
+/// 事業区分のマスタ。区分の一覧はこの表だけが持ち、コード・マイグレーションには書かない（#657）。
+/// 行の登録方法は`docs/architecture.md`の「事業区分」。
 model IndustryBusiness {
   key           String   @id @db.VarChar(32)
   label         String   @db.VarChar(100)
@@ -38,6 +38,8 @@ model IndustryBusiness {
   // 旧・除外キーワード。#551で判定基準の文章へ移した。区分の検索語を初めて作り直したときに空にする
   // （それまではRSS・AI収集の機械的な除外として効かせ、移行直後にノイズが採用枠を占めないようにする）。
   excludeKeywords Json?
+  // AI検索収集でこの区分に採用する件数の上限。nullなら全区分共通の件数。
+  articleLimit  Int?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @default(now()) @updatedAt
 

@@ -18,7 +18,7 @@
 // `node --test`（型を剥がしてTypeScriptのまま実行する）から読めるよう、依存は相対パス＋拡張子
 // つきで書く。`@/`のエイリアスはtsconfigのpathsで、Nodeの実行時解決には効かない。
 import { formatIsoDate } from "./jst-week.ts";
-import { DEFAULT_BUSINESSES, businessLabel, type BusinessDef } from "./business-defs.ts";
+import { businessLabel, type BusinessDef } from "./business-defs.ts";
 
 /** 件名の固定接頭辞。画面からは変更できない（画像メールの`[画像]`と同じ扱い）。 */
 export const SUBJECT_PREFIX = "[業界ニュース]";
@@ -29,7 +29,7 @@ export const MAX_SUBJECT_BODY_LENGTH = 160;
 /** 「ひとこと」の上限。 */
 export const MAX_NOTE_LENGTH = 300;
 
-/** 事業区分のキー（エクステリア・ロッカー・AI関連など。マスタが正）。 */
+/** 事業区分のキー（マスタが正）。 */
 export type MailBusiness = string;
 export type MailImportance = "HIGH" | "MEDIUM" | "REFERENCE";
 
@@ -61,7 +61,7 @@ export type NewsMailInput = {
   /** 「ひとこと」。空なら本文に出さない。 */
   note: string;
   /** 事業区分のマスタ。省略時は初期値。 */
-  businesses?: BusinessDef[];
+  businesses: BusinessDef[];
 };
 
 export type NewsMailContent = { subject: string; html: string; text: string };
@@ -140,7 +140,7 @@ function dateItems(article: NewsMailArticle): string[] {
 /** 図解つきのHTML本文。画面のプレビューにもこの文字列をそのまま差し込む。 */
 export function buildNewsMailHtml(input: NewsMailInput): string {
   const { article } = input;
-  const businesses = input.businesses ?? DEFAULT_BUSINESSES;
+  const businesses = input.businesses;
   const note = sanitizeNote(input.note);
   const url = safeUrl(article.originalUrl);
   const metrics = article.metrics
@@ -173,7 +173,7 @@ ${!article.analyzed ? `<p style="margin:14px 0 0;font-size:11px;color:${COLORS.m
 
 export function buildNewsMailText(input: NewsMailInput): string {
   const { article } = input;
-  const businesses = input.businesses ?? DEFAULT_BUSINESSES;
+  const businesses = input.businesses;
   const note = sanitizeNote(input.note);
   const lines: string[] = [];
   if (note) lines.push(`【ひとこと】${note}`, "");

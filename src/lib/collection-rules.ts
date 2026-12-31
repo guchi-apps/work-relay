@@ -53,3 +53,15 @@ export function rssWindowStart(now: Date): Date {
 export function isWithinRssWindow(publishedAt: Date, now: Date): boolean {
   return publishedAt >= rssWindowStart(now) && publishedAt <= now;
 }
+
+/** 検索式（`(A OR "B C") (D OR E) -"F"`）に含まれる語。除外指定（`-`付き）と演算子は拾わない。 */
+export function queryTerms(query: string): string[] {
+  const terms: string[] = [];
+  for (const match of query.matchAll(/(-?)(?:"([^"]*)"|([^\s()"]+))/g)) {
+    const [, minus, quoted, bare] = match;
+    const term = (quoted ?? bare).trim();
+    if (minus || (quoted === undefined && (term === "OR" || term === "AND" || term.startsWith("-"))) || term === "") continue;
+    if (!terms.includes(term)) terms.push(term);
+  }
+  return terms;
+}

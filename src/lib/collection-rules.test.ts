@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { test } from "node:test";
 import { describe, it } from "node:test";
-import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_NORMALIZED_URL_LENGTH, RSS_WINDOW_DAYS } from "./collection-rules.ts";
+import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_NORMALIZED_URL_LENGTH, RSS_WINDOW_DAYS, queryTerms } from "./collection-rules.ts";
 
 describe("fitsNormalizedUrlColumn", () => {
   it("列幅ちょうどのURLは収まる", () => {
@@ -57,4 +58,9 @@ describe("isWithinRssWindow", () => {
   it("実行時点より未来の公開日は取り込まない", () => {
     assert.equal(isWithinRssWindow(new Date(now.getTime() + 60_000), now), false);
   });
+});
+
+test("queryTerms: 検索式の語だけを拾い、演算子と除外指定は落とす", () => {
+  assert.deepEqual(queryTerms('(プランター OR "Garden Tool") (新商品 OR プランター) -"星占い" -求人'), ["プランター", "Garden Tool", "新商品"]);
+  assert.deepEqual(queryTerms(""), []);
 });

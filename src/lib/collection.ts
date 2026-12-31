@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { enqueueMissingSummaryAnalyses } from "@/lib/article-analysis";
 import { buildFeeds, getBusinesses, matchExcludeKeyword, zeroCounts, type BusinessDef } from "@/lib/businesses";
-import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_SHORT_TEXT_LENGTH, normalizeUrl } from "@/lib/collection-rules";
+import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_SHORT_TEXT_LENGTH, normalizeUrl, queryTerms } from "@/lib/collection-rules";
 import { getWeekRange, weekCondition, toMergedSources, type MergedSource, type WeekRange } from "@/lib/industry-information";
 import { followUpCutoff } from "@/lib/timeline";
 import { decideWeeklyCap, IMPORTANCE_RANK, type ImportanceValue, type PriorityFields } from "@/lib/triage";
@@ -470,15 +470,14 @@ export async function findTodaysDailyRun(now = new Date()) {
   });
 }
 
-function classify(title: string, business: BusinessDef): Pick<Candidate, "informationType" | "importance" | "keywords" | "tags"> {
+function classify(title: string, business: BusinessDef, feed: Feed): Pick<Candidate, "informationType" | "importance" | "keywords" | "tags"> {
   const text = title.toLowerCase(); const tags = [business.label];
   if (/新商品|発売|新製品|発表/.test(text)) tags.push("新商品");
   if (/導入|採用|提携|設置/.test(text)) tags.push("導入事例");
   if (/補助金|制度|行政/.test(text)) tags.push("制度・補助金");
-  const informationType: InformationType = /導入|採用|設置|提携/.test(text) ? "INTRODUCTION_CASE" : /補助金|制度|行政/.test(text) ? "POLICY_SUBSIDY" : /市場|統計|調査/.test(text) ? "MARKET_STATISTICS" : /レビュー|課題|トラブル/.test(text) ? "USER_ISSUE" : /新商品|発売|新製品/.test(text) ? "NEW_PRODUCT" : /parcel locker|locker|pudo|smari/i.test(text) ? "OVERSEAS_CASE" : "COMPETITOR";
+  const informationType: InformationType = /導入|採用|設置|提携/.test(text) ? "INTRODUCTION_CASE" : /補助金|制度|行政/.test(text) ? "POLICY_SUBSIDY" : /市場|統計|調査/.test(text) ? "MARKET_STATISTICS" : /レビュー|課題|トラブル/.test(text) ? "USER_ISSUE" : /新商品|発売|新製品/.test(text) ? "NEW_PRODUCT" : feed.lang === "en" ? "OVERSEAS_CASE" : "COMPETITOR";
   const importance = /発表|導入|採用|提携|補助金/.test(text) ? "HIGH" : /新商品|発売|市場|統計/.test(text) ? "MEDIUM" : "REFERENCE";
-  const subjects = ["LIXIL", "YKK AP", "ナスタ", "三協アルミ", "ユニソン", "パナソニック", "PUDO", "SMARI", "Amazon Hub", "SPACER", "マルチエキューブ"];
-  return { informationType, importance, keywords: subjects.filter((subject) => title.includes(subject)), tags };
+  return { informationType, importance, keywords: queryTerms(feed.query).filter((term) => text.includes(term.toLowerCase())), tags };
 }
 
 function parseFeed(xml: string, feed: Feed, business: BusinessDef, now: Date): Candidate[] {
@@ -492,7 +491,7 @@ function parseFeed(xml: string, feed: Feed, business: BusinessDef, now: Date): C
     // RSSのタイトル・発表元は長さが不定なので、列幅（VARCHAR(191)）で切り詰める（#410）。
     const publisher = field(item, "source");
     if (matchExcludeKeyword(business.excludeKeywords, title, publisher)) return null;
-    return { business: feed.business, title: title.slice(0, MAX_SHORT_TEXT_LENGTH), url: normalizedUrl, sourceName: feed.name.slice(0, MAX_SHORT_TEXT_LENGTH), publisher: publisher ? publisher.slice(0, MAX_SHORT_TEXT_LENGTH) : null, publishedAt, ...classify(title, business) };
+    return { business: feed.business, title: title.slice(0, MAX_SHORT_TEXT_LENGTH), url: normalizedUrl, sourceName: feed.name.slice(0, MAX_SHORT_TEXT_LENGTH), publisher: publisher ? publisher.slice(0, MAX_SHORT_TEXT_LENGTH) : null, publishedAt, ...classify(title, business, feed) };
   }).filter((item): item is Candidate => item !== null);
 }
 
@@ -507,7 +506,7 @@ function selectCandidates(candidates: Candidate[]): Candidate[] {
 }
 
 /**
- * 事業区分（エクステリア・ロッカー・AI関連）の業界情報の日次収集（#43。従来は週次のみだった`runWeeklyCollection`を改名）。
+ * 事業区分ごとの業界情報の日次収集（#43。従来は週次のみだった`runWeeklyCollection`を改名）。
  * `targetFrom`は「今週（JST日曜0時始まり）の開始」に固定する。ローリング7日窓のままだと
  * 日次実行のたびに週境界をまたぐランが発生し、週内へ集約する前提が崩れるため。
  *
