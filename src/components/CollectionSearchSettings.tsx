@@ -185,7 +185,7 @@ function BusinessPolicyCard({ business, label, scope, excludeKeywords, policy: i
         <div className="policy-editor">
           <label className="policy-label" htmlFor={`policy-text-${business}`}>判定基準を編集</label>
           <textarea id={`policy-text-${business}`} className="policy-editor-text" value={draft} maxLength={POLICY_MAX_LENGTH} onChange={(event) => setDraft(event.target.value)} />
-          <p className="policy-help">採用したい記事・採用しない記事を文章で書きます。特定の語を含む記事を外したいときも、その語と理由を書いてください（例:「『ポストシーズン』など野球の話題は採用しない」）。</p>
+          <p className="policy-help">採用したい記事・採用しない記事を文章で書きます。特定の語を含む記事を外したいときも、その語と理由を書いてください（例:「『星占い』などの娯楽の話題は採用しない」）。</p>
           <div className="policy-actions">
             <button className="cta" type="button" disabled={saving || draft.trim() === "" || draft.trim() === policy} onClick={savePolicy}>{saving ? "保存しています…" : "判定基準を保存"}</button>
             <button className="cta ghost" type="button" disabled={saving} onClick={() => setDraft(null)}>編集をやめる</button>

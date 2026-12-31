@@ -35,7 +35,7 @@ CREATE TABLE `article_analyses` (
     `id` VARCHAR(191) NOT NULL,
     `articleId` VARCHAR(191) NOT NULL,
     `jobId` VARCHAR(191) NOT NULL,
-    `relevance` ENUM('DELIVERY', 'LOCKER', 'OUT_OF_SCOPE') NOT NULL,
+    `relevance` ENUM('SEGMENT_A', 'SEGMENT_B', 'OUT_OF_SCOPE') NOT NULL,
     `confidence` DOUBLE NOT NULL,
     `reason` TEXT NOT NULL,
     `noiseReason` TEXT NULL,

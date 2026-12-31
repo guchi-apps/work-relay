@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/db";
-import { DEFAULT_BUSINESSES, normalizeExcludeKeywords, sortBusinesses, type BusinessColor, type BusinessDef, type BusinessFeed } from "@/lib/business-defs";
+import { normalizeExcludeKeywords, sortBusinesses, type BusinessColor, type BusinessDef, type BusinessFeed } from "@/lib/business-defs";
 
 export * from "@/lib/business-defs";
 
@@ -14,10 +14,9 @@ function toFeeds(value: unknown): BusinessFeed[] {
   });
 }
 
-/** 事業区分のマスタを並び順どおりに読む。表が空のとき（未マイグレーション等）は初期値を返す。 */
+/** 事業区分のマスタを並び順どおりに読む。区分を登録していないDBでは空になる。 */
 export async function getBusinesses(): Promise<BusinessDef[]> {
   const rows = await prisma.industryBusiness.findMany({ orderBy: { sortOrder: "asc" } });
-  if (rows.length === 0) return DEFAULT_BUSINESSES;
   return sortBusinesses(rows.map((row) => ({
     key: row.key,
     label: row.label,
@@ -29,6 +28,7 @@ export async function getBusinesses(): Promise<BusinessDef[]> {
     sortOrder: row.sortOrder,
     feeds: toFeeds(row.feeds),
     excludeKeywords: normalizeExcludeKeywords(row.excludeKeywords),
+    articleLimit: row.articleLimit,
   })));
 }
 

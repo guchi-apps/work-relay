@@ -16,7 +16,7 @@
  */
 
 // `@/`のエイリアスは`node --test`の実行時には解決されないため、相対パス＋拡張子で書く。
-import { DEFAULT_BUSINESSES, businessKeys, matchExcludeKeyword, sortBusinesses, type BusinessDef } from "./business-defs.ts";
+import { businessKeys, matchExcludeKeyword, sortBusinesses, type BusinessDef } from "./business-defs.ts";
 import { MAX_SHORT_TEXT_LENGTH } from "./collection-rules.ts";
 import { formatIsoDate } from "./jst-week.ts";
 
@@ -51,14 +51,10 @@ export type CollectedInformationType = (typeof COLLECTED_INFORMATION_TYPES)[numb
  */
 export const COLLECTION_SEARCH_ARTICLE_LIMIT = 15;
 export const COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS = 5;
-/**
- * 区分ごとの上限の上書き。AI関連は件数が多くなりやすく、大きな新機能・活用事例だけを見たいため
- * 3件にする（#424）。該当が無い週は0件でよい。
- */
-export const COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS: Record<string, number> = { AI: 3 };
 
-export function articleLimitFor(business: string): number {
-  return COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS[business] ?? COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS;
+/** 区分に採用する件数の上限。区分ごとの指定（事業マスタの`articleLimit`）が無ければ共通の件数。 */
+export function articleLimitFor(businesses: readonly BusinessDef[], business: string): number {
+  return businesses.find((def) => def.key === business)?.articleLimit ?? COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS;
 }
 
 /** 検索の対象期間（日）。古い記事で件数を埋めないため補充期間は設けない。 */
@@ -110,11 +106,11 @@ function businessPolicySection(label: string, business: CollectionSearchBusiness
   ];
 }
 
-export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearchPolicyContext, businesses: BusinessDef[] = DEFAULT_BUSINESSES): string {
+export function buildCollectionSearchPrompt(now: Date, context: CollectionSearchPolicyContext | undefined, businesses: BusinessDef[]): string {
   const defs = sortBusinesses(businesses);
   const windowStart = new Date(now.getTime() - COLLECTION_SEARCH_WINDOW_DAYS * DAY_MS);
   return [
-    "あなたは戸建て・集合住宅向けのエクステリア（宅配ボックス・サインポスト・宅配ポスト・機能門柱）とマルチロッカー事業を手がけ、生成AI（Copilot）の業務活用も追うメーカーの商品企画担当を支援するリサーチャーです。",
+    "あなたは、下記の区分の事業を担当する人を支援するリサーチャーです。",
     `Web検索を使って、下記の${defs.length}区分に関する業界ニュースを集め、選び、要約してください。指定されたJSON Schemaに合うJSONだけを最終応答として返し、説明文・前置き・コードフェンスは付けないでください。`,
     "",
     "## 対象の事業",
@@ -138,16 +134,16 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
     "## 選び方",
     "",
     `- 事業ごとに${COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS}件まで、合計${COLLECTION_SEARCH_ARTICLE_LIMIT}件までを目安にします。該当する記事が少ない事業は、無理に埋めず少ない件数のままにしてください。`,
-    ...defs.filter((def) => def.key in COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS).map((def) => `- ${def.label}は${articleLimitFor(def.key)}件までにします。該当が無ければ0件で構いません。`),
+    ...defs.filter((def) => def.articleLimit !== null).map((def) => `- ${def.label}は${def.articleLimit}件までにします。該当が無ければ0件で構いません。`),
     `- 区分（${defs.map((def) => def.label).join("・")}）を別々に検索・選定します。確認する観点は区分ごとに次のとおりです。${defs.map((def) => `${def.label}は${def.scope}`).join("。")}。`,
     "- 各事業で国内検索と英語による海外検索を必ず行い、米国・欧州・アジア／オセアニアの一次情報を確認します。通常ニュースに加え、査読論文・行政調査、特許公報、企業公式・放送局の動画、ログイン不要の公開SNSを毎回確認します。",
     "- 学術は公開日・査読状況・研究地域・主要条件／数値・DOI等の原典を確認します。特許は番号・権利者・優先日・法的状態・示唆を確認し、同じ特許ファミリーは1件へ統合します。FTO・侵害等の法的判断はしません。動画は放送予定と放送後の新情報を統合します。SNSは個人情報・晒し・噂・生成AI捏造を除外し、反応数／複数投稿傾向／現場性／具体的な仕様・運用課題がある公開情報だけを扱います。",
-    "- 同じ週の既存記事と比べ、同一発表・導入・実証・制度変更・数値発表・特許ファミリーは増やさず、数値・地域・仕様・利用者反応の差分があれば既存記事の更新として扱います。一次情報を主リンクにし、補足記事とSNS反応は同じ記事に集約します。商品企画・全体設計への示唆を説明できない情報は採用しません。",
-    "- 商品企画・全体設計の判断に効くものを優先します。新商品・競合の動き・導入事例・制度や補助金・市場統計・ユーザーの課題・品質や安全・海外事例などです。",
+    "- 同じ週の既存記事と比べ、同一発表・導入・実証・制度変更・数値発表・特許ファミリーは増やさず、数値・地域・仕様・利用者反応の差分があれば既存記事の更新として扱います。一次情報を主リンクにし、補足記事とSNS反応は同じ記事に集約します。事業への示唆を説明できない情報は採用しません。",
+    "- 事業の判断に効くものを優先します。新商品・競合の動き・導入事例・制度や補助金・市場統計・ユーザーの課題・品質や安全・海外事例などです。",
     "- 公式発表・行政・企業のニュースリリースなど一次情報を優先し、その記事の isPrimarySource を true にします。転載・解説記事しか見つからないときは false にし、可能なら元の発表元を publisher・targetCompany に入れてください。",
     "- 同じ発表を報じた複数の記事は1件にまとめ、最も原典に近いものを選びます。",
     "- 語句が一致するだけで、各区分の話題が背景や小道具としてしか出てこない記事（芸能・スポーツ・事件など）は選ばないでください。",
-    // 区分別の固定ルール（エクステリアの重点・ロッカーの海外事例・AI関連の絞り込み）と除外キーワードは、
+    // 区分別の固定ルールと除外キーワードは、
     // #551で判定基準の文章へ移した。ここへ直書きすると、利用者が判定基準を変えても効かない部分が残る。
     "",
     "## 各記事に付ける内容",
@@ -157,7 +153,7 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
     "- publishedAt（公開日時）・occurredAt（事象の発生日時）: ISO 8601。region（国・地域）: 分かる範囲で入れます。分からなければ null にします。",
     "- informationType: 情報の種別。importance: HIGH（高）／MEDIUM（中）／REFERENCE（参考）。",
     "- summary: 記事の要約（200字程度）。**記事が英語などの外国語でも、必ず日本語で書きます。** 外国語の記事は、冒頭の1文で「誰が・何を発表した記事か」を日本語で示し、利用者が題名を読まなくても採用判断できるようにします。固有名詞・製品名は原語のままで構いません。",
-    "- implications: 商品企画・全体設計への示唆。当社が何を検討すべきかという形で書きます。",
+    "- implications: 事業への示唆。利用者が何を検討すべきかという形で書きます。",
     "- extractedMetrics: 設置台数・金額・発売時期などの数字が記事に出ているときだけ、1件ずつ name（項目名）と value（単位つきの文字列）に分けた配列にします。無ければ空の配列にします。",
     "- keywords・tags: 検索や分類に使う語。",
     "- searchReport: 実際に確認した地域・情報源・検索テーマを列挙します。0件でも必ず返します。",
@@ -173,7 +169,7 @@ export function buildCollectionSearchPrompt(now: Date, context?: CollectionSearc
  * 項目は`["string","null"]`で表す。キー名を決めないオブジェクト（数値の項目名など）は置かず、
  * `{ name, value }`の配列で受ける（#90。置くとモデルを呼ぶ前に400で落ちる）。
  */
-export function buildCollectionSearchSchema(businesses: BusinessDef[] = DEFAULT_BUSINESSES): Record<string, unknown> {
+export function buildCollectionSearchSchema(businesses: BusinessDef[]): Record<string, unknown> {
   const keys = businessKeys(businesses);
   const nullableString = { type: ["string", "null"] };
   return {
@@ -388,7 +384,7 @@ function toArticle(raw: unknown, keys: readonly string[]): CollectedArticle | nu
  *   区別が付かなくなるため）
  * - 事業ごと・全体の上限を超えた分は、返ってきた順に落とす（上限は週報登録APIと同じ）
  */
-export function parseCollectionSearchPayload(raw: unknown, businesses: BusinessDef[] = DEFAULT_BUSINESSES): CollectionSearchParseResult {
+export function parseCollectionSearchPayload(raw: unknown, businesses: BusinessDef[]): CollectionSearchParseResult {
   const keys = businessKeys(businesses);
   if (!isRecord(raw)) return { ok: false, error: "収集の結果がオブジェクトではありません" };
   if (!Array.isArray(raw.articles)) return { ok: false, error: "articlesが配列ではありません" };
@@ -407,7 +403,7 @@ export function parseCollectionSearchPayload(raw: unknown, businesses: BusinessD
       keywordExcluded++;
       continue;
     }
-    if (articles.length >= COLLECTION_SEARCH_ARTICLE_LIMIT || perBusiness[article.business] >= articleLimitFor(article.business)) continue;
+    if (articles.length >= COLLECTION_SEARCH_ARTICLE_LIMIT || perBusiness[article.business] >= articleLimitFor(businesses, article.business)) continue;
     perBusiness[article.business]++;
     articles.push(article);
   }
