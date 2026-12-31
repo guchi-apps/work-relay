@@ -65,3 +65,25 @@ export function queryTerms(query: string): string[] {
   }
   return terms;
 }
+
+/** 検索式には入るが、記事を分類する語にはならない一般語（小文字で持つ）。 */
+const GENERIC_QUERY_TERMS = new Set([
+  "新商品", "新製品", "新サービス", "発売", "発表", "公開", "開始", "導入", "採用", "提携", "設置", "事例", "活用",
+  "補助金", "制度", "行政", "市場", "統計", "調査", "レビュー", "課題", "トラブル",
+  "new", "launch", "announce", "announcement", "release", "update", "product",
+]);
+
+/**
+ * 記事の`keywords`にする語。検索式の語のうち題名に含まれるものから、一般語を除く。
+ * 英数字だけの語は単語単位で照合する（短い語が別の単語の一部に一致しないように）。
+ */
+export function matchedKeywords(query: string, title: string): string[] {
+  const text = title.toLowerCase();
+  return queryTerms(query).filter((term) => {
+    const word = term.toLowerCase();
+    if (GENERIC_QUERY_TERMS.has(word)) return false;
+    if (!/^[a-z0-9 .+&'-]+$/.test(word)) return text.includes(word);
+    const escaped = word.replace(/[.+]/g, "\\$&");
+    return new RegExp(`(?<![a-z0-9])${escaped}s?(?![a-z0-9])`).test(text);
+  });
+}

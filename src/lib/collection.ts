@@ -4,7 +4,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { enqueueMissingSummaryAnalyses } from "@/lib/article-analysis";
 import { buildFeeds, getBusinesses, matchExcludeKeyword, zeroCounts, type BusinessDef } from "@/lib/businesses";
-import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_SHORT_TEXT_LENGTH, normalizeUrl, queryTerms } from "@/lib/collection-rules";
+import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, matchedKeywords, MAX_SHORT_TEXT_LENGTH, normalizeUrl } from "@/lib/collection-rules";
 import { getWeekRange, weekCondition, toMergedSources, type MergedSource, type WeekRange } from "@/lib/industry-information";
 import { followUpCutoff } from "@/lib/timeline";
 import { decideWeeklyCap, IMPORTANCE_RANK, type ImportanceValue, type PriorityFields } from "@/lib/triage";
@@ -477,7 +477,7 @@ function classify(title: string, business: BusinessDef, feed: Feed): Pick<Candid
   if (/補助金|制度|行政/.test(text)) tags.push("制度・補助金");
   const informationType: InformationType = /導入|採用|設置|提携/.test(text) ? "INTRODUCTION_CASE" : /補助金|制度|行政/.test(text) ? "POLICY_SUBSIDY" : /市場|統計|調査/.test(text) ? "MARKET_STATISTICS" : /レビュー|課題|トラブル/.test(text) ? "USER_ISSUE" : /新商品|発売|新製品/.test(text) ? "NEW_PRODUCT" : feed.lang === "en" ? "OVERSEAS_CASE" : "COMPETITOR";
   const importance = /発表|導入|採用|提携|補助金/.test(text) ? "HIGH" : /新商品|発売|市場|統計/.test(text) ? "MEDIUM" : "REFERENCE";
-  return { informationType, importance, keywords: queryTerms(feed.query).filter((term) => text.includes(term.toLowerCase())), tags };
+  return { informationType, importance, keywords: matchedKeywords(feed.query, title), tags };
 }
 
 function parseFeed(xml: string, feed: Feed, business: BusinessDef, now: Date): Candidate[] {

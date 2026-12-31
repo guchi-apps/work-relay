@@ -12,16 +12,16 @@ import {
 } from "./collection-policy-proposal-prompt.ts";
 
 const context = {
-  label: "AI関連",
-  scope: "生成AIの業務利用",
+  label: "技術動向",
+  scope: "業務で使う新技術の活用",
   policy: "公式発表を中心に最大3件採用する。",
-  instruction: "Claudeの話題も拾ってほしい",
+  instruction: "散水機の話題も拾ってほしい",
   rejectedArticles: [{ title: "噂の記事", reason: "噂" }],
 };
 
 test("buildPolicyProposalPrompt: 判定基準・指示・不採用記事を含み、検索語・除外キーワードは扱わない", () => {
   const prompt = buildPolicyProposalPrompt(context);
-  for (const text of ["公式発表を中心に最大3件採用する。", "Claudeの話題も拾ってほしい", "噂の記事（理由: 噂）"]) {
+  for (const text of ["公式発表を中心に最大3件採用する。", "散水機の話題も拾ってほしい", "噂の記事（理由: 噂）"]) {
     assert.ok(prompt.includes(text), text);
   }
   assert.ok(!prompt.includes("除外キーワード"));
@@ -35,8 +35,8 @@ test("buildPolicyProposalSchema: 判定基準と説明だけを必須にし、�
 });
 
 test("parsePolicyProposalPayload: 整えた案を返す", () => {
-  const result = parsePolicyProposalPayload({ policy: "  新しい基準  ", explanation: "Claudeを足しました。", feeds: [] });
-  assert.deepEqual(result, { ok: true, policy: "新しい基準", explanation: "Claudeを足しました。" });
+  const result = parsePolicyProposalPayload({ policy: "  新しい基準  ", explanation: "散水機を足しました。", feeds: [] });
+  assert.deepEqual(result, { ok: true, policy: "新しい基準", explanation: "散水機を足しました。" });
 });
 
 test("parsePolicyProposalPayload: 判定基準が空なら案として扱わない", () => {
@@ -56,9 +56,9 @@ test("buildSearchQueryPrompt: 判定基準といまの検索語を渡し、除�
 
 test("parseSearchQueryPayload: 検索語を整え、空なら反映しない", () => {
   const result = parseSearchQueryPayload({
-    feeds: [{ name: "", query: " Claude   announcement ", lang: "en" }, { name: "重複", query: "claude announcement", lang: "en" }, { name: "x", query: "y", lang: "fr" }],
+    feeds: [{ name: "", query: " Garden   announcement ", lang: "en" }, { name: "重複", query: "garden announcement", lang: "en" }, { name: "x", query: "y", lang: "fr" }],
   });
-  assert.deepEqual(result, { ok: true, feeds: [{ name: "Claude announcement", query: "Claude announcement", lang: "en" }] });
+  assert.deepEqual(result, { ok: true, feeds: [{ name: "Garden announcement", query: "Garden announcement", lang: "en" }] });
   assert.equal(parseSearchQueryPayload({ feeds: [] }).ok, false);
   assert.equal(parseSearchQueryPayload("x").ok, false);
 });
