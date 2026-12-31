@@ -60,7 +60,7 @@ export type NewsMailInput = {
   subjectBody: string;
   /** 「ひとこと」。空なら本文に出さない。 */
   note: string;
-  /** 事業区分のマスタ。省略時は初期値。 */
+  /** 事業区分のマスタ。 */
   businesses: BusinessDef[];
 };
 

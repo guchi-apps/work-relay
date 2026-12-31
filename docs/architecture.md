@@ -301,10 +301,10 @@ Prismaが出せるJSON列の条件が完全一致までのためで、`園芸`�
 
 ## 日次収集とイベント統合（#43）
 
-**AI関連は大きな変更点だけを集める**（#424）。主要な新機能・大型アップデートと、業務での具体的な活用事例に絞り、
-企業の参入・提携・人事・資金調達や軽微な更新は採らない。Codex検索のプロンプトにAI専用の絞り込み規則があり
-（`collection-search-prompt.ts`）、上限は区分別に3件（`COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS`。他は5件）。
-該当が無い週は0件でよい。調整済みの判定基準（`collection_search_policy`）は上書きしないため、古い基準が残っていてもプロンプトの規則が優先する。
+**AI検索収集の区分ごとの件数上限は、事業マスタの`articleLimit`が持つ**（#424・#657）。空の区分は共通の件数
+（`COLLECTION_SEARCH_ARTICLE_LIMIT_PER_BUSINESS`＝5件。全体は`COLLECTION_SEARCH_ARTICLE_LIMIT`＝15件）になる。
+何を採って何を落とすかは区分ごとの判定基準（`collection_search_policy`）に従い、プロンプトに区分専用の
+絞り込み規則は持たない（#551。後述「判定基準だけで収集する」）。
 
 事業区分ごとの業界情報の自動収集は`src/lib/collection.ts`の`runDailyCollection()`
 （元は週次のみの`runWeeklyCollection()`）が担当し、**毎日06:00 JSTにVPSのポーラー
@@ -462,7 +462,7 @@ Teal `#087F78`・Orange `#D97735`・Paper `#F7FAF8`・濃色背景用Mint `#70D6
   足すときも、アクセントと同じ色相の暗色を背景に使わない
 - **ライトモードの藍（`#3b3fa8`）は変えていない。** 白地では紫に見えないため
 - **トークン外に直書きした色はダークのブロックで個別に上書きしている**（`.ai-strip`・`.today-strip`・
-  `.codex-strip`のランプや区切り・AI関連の点`.violet`・スプラッシュの流線`.relay-l`など）。ダークの
+  `.codex-strip`のランプや区切り・区分の点`.violet`・スプラッシュの流線`.relay-l`など）。ダークの
   ブロックより後ろで定義されるセレクタ（`.biz-dot.violet`・`.desk-tabs a.active`）は、同じ詳細度だと
   後勝ちで負けるため`:root`を前に付けて詳細度を上げている
 - ダーク時のツールバー色は`layout.tsx`の`themeColor`で`--paper`のダーク値に揃える

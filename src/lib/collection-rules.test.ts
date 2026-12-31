@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { describe, it } from "node:test";
-import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_NORMALIZED_URL_LENGTH, RSS_WINDOW_DAYS, queryTerms } from "./collection-rules.ts";
+import { decideDailyRunStatus, fitsNormalizedUrlColumn, isWithinRssWindow, MAX_NORMALIZED_URL_LENGTH, RSS_WINDOW_DAYS, queryTerms, matchedKeywords } from "./collection-rules.ts";
 
 describe("fitsNormalizedUrlColumn", () => {
   it("列幅ちょうどのURLは収まる", () => {
@@ -64,3 +64,14 @@ test("queryTerms: 検索式の語だけを拾い、演算子と除外指定は�
   assert.deepEqual(queryTerms('(プランター OR "Garden Tool") (新商品 OR プランター) -"星占い" -求人'), ["プランター", "Garden Tool", "新商品"]);
   assert.deepEqual(queryTerms(""), []);
 });
+
+test("matchedKeywords: 一般語は保存せず、題名にある固有の語だけを返す", () => {
+  assert.deepEqual(matchedKeywords("(プランター OR 散水機) (新商品 OR 発表)", "新商品のプランターを発表"), ["プランター"]);
+});
+
+test("matchedKeywords: 英数字の語は単語単位で照合する", () => {
+  assert.deepEqual(matchedKeywords('(pot OR "Garden Tool" OR new)', "New spotlight on potato"), []);
+  assert.deepEqual(matchedKeywords('(pot OR "Garden Tool")', "Pots and garden tools"), ["pot", "Garden Tool"]);
+  assert.deepEqual(matchedKeywords("pot", "植木鉢potの新色"), ["pot"]);
+});
+
