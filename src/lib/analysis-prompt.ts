@@ -11,9 +11,9 @@
  * OpenAI APIを直接呼ばない、というIssueの前提）。
  */
 
-import { DEFAULT_BUSINESSES, businessShortLabel, businessKeys, findBusiness, sortBusinesses, type BusinessDef } from "./business-defs.ts";
+import { businessShortLabel, businessKeys, findBusiness, sortBusinesses, type BusinessDef } from "./business-defs.ts";
 
-/** 判定結果。事業区分のキー（エクステリア・ロッカー・AI関連など。マスタが正）か、対象外。 */
+/** 判定結果。事業区分のキー（マスタが正）か、対象外。 */
 export type AnalysisRelevanceValue = string;
 export const OUT_OF_SCOPE = "OUT_OF_SCOPE";
 export type AnalysisImportanceValue = "HIGH" | "MEDIUM" | "REFERENCE";
@@ -75,7 +75,7 @@ function isoDate(date: Date | null): string {
  * `policies`は区分のキー → 利用者が決めた判定基準（`collection_search_policy`。#551）。RSSで拾った記事も
  * AI検索収集と同じ判定基準で採否を判断させる。渡さなければ対象範囲（`scope`）だけで判定する。
  */
-export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: AnalysisPeerArticle[], businesses: BusinessDef[] = DEFAULT_BUSINESSES, policies: Record<string, string> = {}): string {
+export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: AnalysisPeerArticle[], businesses: BusinessDef[], policies: Record<string, string> = {}): string {
   const defs = sortBusinesses(businesses);
   const content = article.content ? article.content.slice(0, CONTENT_PROMPT_LIMIT) : null;
   const peerLines = peers.length
@@ -83,7 +83,7 @@ export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: Analy
     : "（同じ週に登録済みの記事はありません）";
 
   return [
-    "あなたは戸建て・集合住宅向けのエクステリア（宅配ボックス・サインポスト・宅配ポスト・機能門柱）とマルチロッカー事業を手がけ、生成AI（Copilot）の業務活用も追うメーカーの商品企画担当を支援するリサーチャーです。",
+    "あなたは、下記の区分の事業を担当する人を支援するリサーチャーです。",
     "以下のニュース記事を読み、指定されたJSON Schemaに合うJSONだけを最終応答として返してください。説明文・前置き・コードフェンスは付けないでください。",
     "",
     "## 判定の観点",
@@ -111,7 +111,7 @@ export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: Analy
     "- announcedOn: 記事が伝えている発表日（YYYY-MM-DD）。分からなければ null",
     "- regions: 対象となる地域・国（例: 日本、首都圏、米国）",
     "- metrics: 記事中の主要な数値。1件ずつ name（項目名）と value（単位つきの文字列）に分けた配列にする（例: [{\"name\": \"発売時期\", \"value\": \"2026年10月\"}, {\"name\": \"想定価格\", \"value\": \"48,000円\"}]）。同じ項目名を2回出さないこと",
-    "- implications: 商品企画・全体設計への示唆。当社が何を検討すべきかという形で書く",
+    "- implications: 事業への示唆。利用者が何を検討すべきかという形で書く",
     "- importance: 重要度。HIGH（高）／MEDIUM（中）／REFERENCE（参考）",
     "- duplicates: 下の「同じ週に登録済みの記事」のうち、実質的に同一の発表を伝えているもの。統合すべき理由を reason に書く。無ければ空配列",
     "- relatedFindings: 記事の裏取り・周辺情報として調べた結果。**一次情報（発表元のニュースリリース・官公庁の資料・統計）を優先**し、URL・発表日・要約・関連理由を必ず付ける。確認できないURLは載せないこと。無ければ空配列",
@@ -145,7 +145,7 @@ export function buildAnalysisPrompt(article: AnalysisTargetArticle, peers: Analy
  * `Extra required key '...' supplied`という分かりにくい400（`invalid_json_schema`）で、
  * モデルを呼ぶ前に弾かれる。項目名が可変のものは`{ name, value }`の配列で表す。
  */
-export function buildOutputSchema(businesses: BusinessDef[] = DEFAULT_BUSINESSES): Record<string, unknown> {
+export function buildOutputSchema(businesses: BusinessDef[]): Record<string, unknown> {
   const nullableString = { type: ["string", "null"] };
   return {
     type: "object",
@@ -251,7 +251,7 @@ function relatedFindings(value: unknown): AnalysisRelatedFinding[] {
  * 必須（relevance・confidence・reason・summary・importance）が欠けていたら保存しない。
  * それ以外は「無い」として扱い、記事1件ぶんの解析を丸ごと捨てないようにする。
  */
-export function parseAnalysisPayload(raw: unknown, businesses: BusinessDef[] = DEFAULT_BUSINESSES): ParseResult {
+export function parseAnalysisPayload(raw: unknown, businesses: BusinessDef[]): ParseResult {
   if (!isRecord(raw)) return { ok: false, error: "解析結果がオブジェクトではありません" };
 
   const relevance = raw.relevance;

@@ -14,21 +14,22 @@ import {
   SUBJECT_PREFIX,
   type NewsMailArticle,
 } from "./news-mail.ts";
+import { TEST_BUSINESSES } from "./test-businesses.ts";
 
 function article(overrides: Partial<NewsMailArticle> = {}): NewsMailArticle {
   return {
     id: "article-1",
-    title: "パナソニック、宅配ボックスに後付けの通知ユニット",
+    title: "サンプル社、プランターに後付けの通知ユニット",
     originalUrl: "https://example.com/news/1",
-    sourceName: "パナソニック ニュースリリース",
-    business: "EXTERIOR",
+    sourceName: "サンプル社 ニュースリリース",
+    business: "GARDEN",
     isPrimarySource: true,
     importance: "HIGH",
     publishedAt: new Date("2026-09-02T01:00:00Z"),
     occurredAt: null,
     collectedAt: new Date("2026-09-03T11:00:00Z"),
-    summary: "既設のコンボへ工事なしで取り付けられる通知ユニット。",
-    implications: "既設向けアクセサリを外構提案へ組み込む余地がある。",
+    summary: "既設のプランターへ工事なしで取り付けられる通知ユニット。",
+    implications: "追加部品を既存の提案へ組み込む余地がある。",
     metrics: [{ name: "想定価格", value: "12,800円" }],
     analyzed: true,
     ...overrides,
@@ -87,7 +88,7 @@ describe("escapeHtml", () => {
 });
 
 describe("buildNewsMailHtml", () => {
-  const input = { article: article(), subjectBody: "x", note: "" };
+  const input = { article: article(), subjectBody: "x", note: "", businesses: TEST_BUSINESSES };
 
   it("記事タイトル・要約・元記事リンクを含む", () => {
     const html = buildNewsMailHtml(input);
@@ -123,7 +124,7 @@ describe("buildNewsMailHtml", () => {
 
 describe("buildNewsMailText", () => {
   it("HTMLタグを含まず、タイトル・URL・数値・ひとことを含む", () => {
-    const text = buildNewsMailText({ article: article(), subjectBody: "x", note: "来週話したい" });
+    const text = buildNewsMailText({ article: article(), subjectBody: "x", note: "来週話したい", businesses: TEST_BUSINESSES });
     assert.ok(!text.includes("<"));
     assert.match(text, /後付けの通知ユニット/);
     assert.match(text, /https:\/\/example\.com\/news\/1/);
@@ -134,7 +135,7 @@ describe("buildNewsMailText", () => {
 
 describe("buildNewsMail", () => {
   it("件名・HTML・テキストをまとめて返す", () => {
-    const mail = buildNewsMail({ article: article(), subjectBody: "気になる記事", note: "" });
+    const mail = buildNewsMail({ article: article(), subjectBody: "気になる記事", note: "", businesses: TEST_BUSINESSES });
     assert.equal(mail.subject, `${SUBJECT_PREFIX} 気になる記事`);
     assert.ok(mail.html.length > 0);
     assert.ok(mail.text.length > 0);

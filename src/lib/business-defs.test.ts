@@ -1,28 +1,27 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { DEFAULT_BUSINESSES, businessKeys, businessLabel, normalizeBusinessKey, parseBusinessParam, zeroCounts } from "./business-defs.ts";
+import { businessKeys, businessLabel, normalizeBusinessKey, parseBusinessParam, zeroCounts } from "./business-defs.ts";
+import { TEST_BUSINESSES } from "./test-businesses.ts";
 
 describe("事業区分の定義", () => {
-  it("エクステリア・ロッカー・AI関連の3区分が並び順どおりに並ぶ", () => {
-    assert.deepEqual(businessKeys(DEFAULT_BUSINESSES), ["EXTERIOR", "LOCKER", "AI"]);
-    assert.equal(businessLabel(DEFAULT_BUSINESSES, "AI"), "AI関連");
+  it("区分が並び順どおりに並ぶ", () => {
+    assert.deepEqual(businessKeys(TEST_BUSINESSES), ["GARDEN", "KITCHEN", "TREND"]);
+    assert.equal(businessLabel(TEST_BUSINESSES, "TREND"), "技術動向");
   });
 
-  it("未知の値は弾く（旧DELIVERYの読み替えは外した）", () => {
-    assert.equal(normalizeBusinessKey(DEFAULT_BUSINESSES, "DELIVERY"), null);
-    assert.equal(normalizeBusinessKey(DEFAULT_BUSINESSES, "AI"), "AI");
-    assert.equal(normalizeBusinessKey(DEFAULT_BUSINESSES, "OTHER"), null);
-    assert.equal(normalizeBusinessKey(DEFAULT_BUSINESSES, 1), null);
+  it("未知の値は弾く", () => {
+    assert.equal(normalizeBusinessKey(TEST_BUSINESSES, "TREND"), "TREND");
+    assert.equal(normalizeBusinessKey(TEST_BUSINESSES, "OTHER"), null);
+    assert.equal(normalizeBusinessKey(TEST_BUSINESSES, 1), null);
   });
 
-  it("?business=は小文字キーを受け、旧delivery・未知の値は`all`に丸める", () => {
-    assert.equal(parseBusinessParam(DEFAULT_BUSINESSES, "ai"), "ai");
-    assert.equal(parseBusinessParam(DEFAULT_BUSINESSES, "delivery"), "all");
-    assert.equal(parseBusinessParam(DEFAULT_BUSINESSES, "unknown"), "all");
-    assert.equal(parseBusinessParam(DEFAULT_BUSINESSES, undefined), "all");
+  it("?business=は小文字キーを受け、未知の値は`all`に丸める", () => {
+    assert.equal(parseBusinessParam(TEST_BUSINESSES, "trend"), "trend");
+    assert.equal(parseBusinessParam(TEST_BUSINESSES, "unknown"), "all");
+    assert.equal(parseBusinessParam(TEST_BUSINESSES, undefined), "all");
   });
 
   it("集計用の初期値を区分ごとに0で作る", () => {
-    assert.deepEqual(zeroCounts(DEFAULT_BUSINESSES), { EXTERIOR: 0, LOCKER: 0, AI: 0 });
+    assert.deepEqual(zeroCounts(TEST_BUSINESSES), { GARDEN: 0, KITCHEN: 0, TREND: 0 });
   });
 });

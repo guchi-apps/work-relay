@@ -68,7 +68,7 @@ car-care・db-consoleと同じ。`?next=`のようなクエリ由来の戻り先
 ## データベース
 
 `Clip` は汎用クリップの配線確認用として残し、業界情報は `IndustryInformation` に分離する。
-業界情報には 事業区分（`business`。`EXTERIOR`＝エクステリア〔宅配ボックス・サインポスト・宅配ポスト・機能門柱〕／`LOCKER`＝ロッカー／`AI`＝AI関連〔Copilot〕）を必須で持たせ、情報区分、重要度、
+業界情報には 事業区分（`business`。区分は`industry_business`テーブルが正）を必須で持たせ、情報区分、重要度、
 公開日／発生日、収集日時、本文、要約、取得数値、企画への示唆、対象企業・商品、キーワード／タグ、
 対象期間の区分を保存する。数値とキーワード／タグは、後続の収集処理で項目が増えても移行なしで
 保持できるよう JSON とする。
@@ -286,7 +286,7 @@ DBに依存しない形（コードレビュー・curlでの入力検証確認�
 
 キーワードは、文字列列（タイトル・要約・対象企業・対象商品・情報源・発行元）が**部分一致**、
 JSON列の`keywords`・`tags`が**要素の完全一致**（`array_contains` = `JSON_CONTAINS`）になる。
-Prismaが出せるJSON列の条件が完全一致までのためで、`ロッカー`では`ロッカー事業`というタグに
+Prismaが出せるJSON列の条件が完全一致までのためで、`園芸`では`園芸事業`というタグに
 当たらない。タグは登録時の語をそのまま入れる前提で使う。
 
 ### 「NEW／更新」バッジと「同じ話題の記事」（#43・#476）
@@ -306,7 +306,7 @@ Prismaが出せるJSON列の条件が完全一致までのためで、`ロッカ
 （`collection-search-prompt.ts`）、上限は区分別に3件（`COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS`。他は5件）。
 該当が無い週は0件でよい。調整済みの判定基準（`collection_search_policy`）は上書きしないため、古い基準が残っていてもプロンプトの規則が優先する。
 
-事業区分（エクステリア・ロッカー・AI関連）の業界情報の自動収集は`src/lib/collection.ts`の`runDailyCollection()`
+事業区分ごとの業界情報の自動収集は`src/lib/collection.ts`の`runDailyCollection()`
 （元は週次のみの`runWeeklyCollection()`）が担当し、**毎日06:00 JSTにVPSのポーラー
 （`scripts/codex-analysis-worker.mjs`）が`POST /api/collection/daily?onlyIfDue=1`を叩く**（#583。
 時刻の計算は`scripts/collection-schedule.mjs`）。GitHub Actionsの`schedule`は指定より数時間〜半日
@@ -363,7 +363,7 @@ AIDE経由の週報登録（`importWeeklyReport()`）と自動収集（`runDaily
 ## 記事の仕分け（採用／不採用、#94）
 
 新着記事画面（`/dashboard/inbox`。#124以前は`/`）は#42では直近10件を眺めるだけの画面だったが、無関係な記事（検索語
-「ポスト」に当たった政治記事、「置き配」が題材のドラマ等）が混ざるため、#94で**仕分けの
+「ポスト」のような多義語に当たった無関係な記事等）が混ざるため、#94で**仕分けの
 受け皿**にした。タブ「未判定／採用／不採用／すべて」（当時の既定は未判定。現在は上記#576のとおり）、カードごとの
 「採用」「不採用」ボタン（`src/components/TriageActions.tsx`）を持つ（左のチェックとまとめて仕分ける
 バーは#449で削除した）。保存先は`POST /api/articles/triage`
@@ -467,7 +467,7 @@ Teal `#087F78`・Orange `#D97735`・Paper `#F7FAF8`・濃色背景用Mint `#70D6
   後勝ちで負けるため`:root`を前に付けて詳細度を上げている
 - ダーク時のツールバー色は`layout.tsx`の`themeColor`で`--paper`のダーク値に揃える
 - 検討した他の案（ミント・アンバー・藍を残す）は#562のアーティファクトにある。ミントは事業区分のティール・
-  採用の緑と、アンバーはロッカー事業のオレンジ・警告色と色相が被るため採らなかった
+  採用の緑と、アンバーは区分色のオレンジ・警告色と色相が被るため採らなかった
 
 ## CI撮影の認証バイパス
 
@@ -1002,7 +1002,7 @@ VPSのポーラー → claim（kind: "collection_search"）→ codex exec ＋ We
 1件ずつ保持する（主キーは`business`。#206時点はid固定1件のグローバル単一だった）。設定画面では事業ごとに
 基準・最終更新日時のカードを表示し、利用者は事業ごとに不自然な検索結果を文章で指示する。次の収集ジョブは、
 その指示と人が不採用にした直近10件の記事題名（事業ごとに絞り込み）をプロンプトへ渡し、Codexが返す
-`nextPolicyDelivery`・`nextPolicyLocker`をそれぞれの事業の基準として次回用に保存していた。**#551からは保存せず、
+`nextPolicy<区分>`をそれぞれの事業の基準として次回用に保存していた。**#551からは保存せず、
 確認待ちの修正案として積む**（後述「判定基準だけで収集する」）。語句では表せない不採用の傾向もAIが基準へ整理する。
 
 **#206→#211の移行では、既存の1件の基準文を両事業の初期値としてそのまま複製する**
@@ -1053,10 +1053,10 @@ AI検索収集・RSS収集・記事解析の採否がすべて判定基準に従
   変わった、といった取りこぼしは次の確認で積み直される。完了時に判定基準が変わっていれば反映せず`DISCARDED`にして積み直す
 - 検索語には`-"語"`（Googleニュースの除外演算子）を含めてよい。収集は区分ごとに新しい順で十数件しか取らないため、
   判定基準が採用しない記事が検索結果に多く混ざると、該当記事が採用枠から押し出される
-- **区分別の固定ルール（エクステリアの重点・ロッカーの海外事例・AI関連の絞り込み）と除外キーワードは、判定基準の文章へ移した**
-  （マイグレーション`20261211120000_policy_only_collection_551`。`defaultPolicy`と`DEFAULT_BUSINESSES`にも同じ文章）。
-  プロンプトに直書きすると、利用者が判定基準を変えても効かない部分が残るため。AI関連の件数上限（3件）だけはコード側
-  （`COLLECTION_SEARCH_ARTICLE_LIMIT_BY_BUSINESS`）に残っている
+- **区分別の固定ルールと除外キーワードは、判定基準の文章へ移した**
+  （マイグレーション`20261211120000_policy_only_collection_551`）。
+  プロンプトに直書きすると、利用者が判定基準を変えても効かない部分が残るため。区分ごとの件数上限は
+  事業マスタの`articleLimit`が持つ（#657）
 - **旧・除外キーワードの列（`industry_business.excludeKeywords`）は移行直後は残し、その区分の検索語を初めて作り直して
   反映したときに空にする。** それまではRSS・AI収集の機械的な除外として効き続ける（移行直後にノイズが採用枠を占めないように）
 
@@ -1211,23 +1211,31 @@ iPhoneの共有シートに「workRelay」を出し、写真（最大20枚）・
 
 ## 事業区分のマスタ（`industry_business`）
 
-事業区分（エクステリア／ロッカー／AI関連）はenumではなく`industry_business`テーブルが正で、
+事業区分はenumではなく`industry_business`テーブルが正で、
 表示名（`label`/`shortLabel`）・補足（`hint`）・AIに渡す対象範囲（`scope`）・判定基準の初期値
-（`defaultPolicy`）・色（`color`）・並び順（`sortOrder`）・RSSの検索クエリ（`feeds` JSON）を持つ。
+（`defaultPolicy`）・色（`color`）・並び順（`sortOrder`）・RSSの検索クエリ（`feeds` JSON）・AI検索収集の
+採用件数の上限（`articleLimit`。空なら共通の件数）を持つ。
 `IndustryInformation.business`・`CollectionSearchPolicy.business`はこのテーブルの`key`への外部キー、
 `ArticleAnalysis.relevance`は`key`か`OUT_OF_SCOPE`の文字列。
 
 - 読み出しは`src/lib/businesses.ts`の`getBusinesses()`。型と純粋な関数（検証・ラベル・並び順）は
   Prismaに触れない`src/lib/business-defs.ts`に分け、`node --test`・ブラウザ側のメール組み立てからも使う。
-  初期値`DEFAULT_BUSINESSES`はマイグレーションの投入値と揃える（作成は`20261101120000_industry_business_master`、
-  最新の収集条件は`20261211120000_policy_only_collection_551`）
+  区分の初期値はコードに無く、表が空なら区分は0件になる。テストは架空の区分（`src/lib/test-businesses.ts`）を使う
 - **収集条件を変えるときは`defaultPolicy`だけでは本番に効かない**（#532）。判定基準は区分ごとに`collection_search_policy`へ
   保存済みなので、設定画面で判定基準を直す（#551からは手入力できる）。プロンプトへ区分別の固定ルールを直書きしない
   （利用者が変えられない条件になる。#551で判定基準の文章へ移した）
 - 区分を足すには`industry_business`へ行を足す（検索クエリ・対象範囲・判定基準もその行に入る）。
   色は`teal`/`orange`/`violet`のいずれか（CSSは`globals.css`）
-- 旧`DELIVERY`はマイグレーションで`EXTERIOR`へ移した。AIDE（`/api/internal/weekly-report`）と
-  iOS共有（`/api/articles/shared`）が`EXTERIOR`を送るようになったため、旧値の読み替えは外した（#364）。旧`DELIVERY`・`?business=delivery`は不正値として扱う
+- 区分の行はコード・マイグレーションに持たせない（公開リポジトリのため。#657）。本番の行はDBが持つ。
+  空のDBから作り直すときはバックアップから戻すか、次の形で行を足す（値は架空の例）:
+
+  ```sql
+  INSERT INTO `industry_business` (`key`, `label`, `shortLabel`, `scope`, `defaultPolicy`, `color`, `sortOrder`, `feeds`)
+  VALUES ('GARDEN', '園芸事業', '園芸', 'プランターの新商品と活用事例', '一次情報を優先する。', 'teal', 1,
+    JSON_ARRAY(JSON_OBJECT('name', '公開情報', 'query', 'プランター 新商品', 'lang', 'ja')));
+  ```
+
+  開発・CIは`prisma/seed-ci.mjs`が架空の区分を入れる。区分のキーは連携元（AIDE・iOS共有）が送る値と一致させる
 - 収集ジョブの出力は区分名をキーにできないため、判定基準の修正案は`nextPolicies: [{business, policy, explanation}]`の配列で受ける
 
 ## 社用メールの送信履歴（#492）

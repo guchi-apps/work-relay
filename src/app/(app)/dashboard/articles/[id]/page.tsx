@@ -135,7 +135,7 @@ export default async function ArticleDetailPage({ params, searchParams }: { para
             </div>
 
             <div className="stack">
-              <p className="sub-head">商品企画・全体設計への示唆</p>
+              <p className="sub-head">事業への示唆</p>
               <p className="body-text">{analysis.implications ?? "—"}</p>
             </div>
 

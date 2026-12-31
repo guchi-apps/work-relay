@@ -11,7 +11,7 @@ import type { TriageParam } from "@/lib/triage";
 export { buildWeekCalendarMonths, DAY_MS, formatDate, formatDateTime, formatIsoDate, formatWeekLabel, getIsoWeekNumber, getRecencyLabel, getWeekRange, isWithinWeek, jstParts, OLDEST_WEEK_OFFSET, parseWeekOffset } from "@/lib/jst-week";
 export type { CalendarDay, CalendarMonth, CalendarWeekRow, RecencyLabel, WeekRange } from "@/lib/jst-week";
 
-/** `all`か事業区分の小文字キー（`exterior`など）。 */
+/** `all`か事業区分の小文字キー。 */
 export type BusinessParam = string;
 export type ImportanceParam = "all" | "high" | "medium" | "reference";
 

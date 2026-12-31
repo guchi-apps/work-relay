@@ -194,9 +194,9 @@ describe("normalizeBatchId", () => {
 
 describe("normalizeSharedText", () => {
   it("urlが空なら文章からURLを拾い、文章からは取り除く", () => {
-    assert.deepEqual(normalizeSharedText({ title: "", text: "駅ナカにロッカー増設 https://example.com/news/1?utm_source=x", url: "" }), {
+    assert.deepEqual(normalizeSharedText({ title: "", text: "駅前に植物園が開園 https://example.com/news/1?utm_source=x", url: "" }), {
       title: "",
-      text: "駅ナカにロッカー増設",
+      text: "駅前に植物園が開園",
       url: "https://example.com/news/1?utm_source=x",
     });
   });

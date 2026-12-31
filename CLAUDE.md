@@ -40,6 +40,10 @@ AI検索収集・RSSの検索語（判定基準からAIが作り直す）・記�
 区分別の固定ルールや除外語を直書きしない（利用者が判定基準を変えても効かない条件になる）。仕組みは
 [docs/architecture.md](docs/architecture.md)の「判定基準だけで収集する（#551）」。
 
+**事業区分の内容（キー・名前・対象範囲・検索語など）は`industry_business`テーブルだけが持つ**（#657）。
+公開リポジトリのため、コード・テスト・文書・マイグレーション・更新履歴に実際の区分を書かない。テストと
+シードは架空の区分を使い、区分で挙動を変えたいときはマスタの列にする（`articleLimit`など）。
+
 **本番のPM2にはプロセスが2つある**（#86）。Next.js本体（`research-desk`）と、記事AI解析の
 ポーラー（`research-desk-analysis-worker`。VPS上のCodex CLIを起動し、日次収集も毎朝6時JSTに起こす#583）で、どちらも
 `deploy/ecosystem.config.js`に居る。本番デプロイはVPSの`app-deploy-gate`が行い（#302）、gateは

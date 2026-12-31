@@ -45,8 +45,8 @@ test("parsePolicyProposalPayload: 判定基準が空なら案として扱わな�
 });
 
 test("buildSearchQueryPrompt: 判定基準といまの検索語を渡し、除外の書き方を示す", () => {
-  const prompt = buildSearchQueryPrompt({ label: "エクステリア事業", scope: "宅配ボックス", policy: "『ポストシーズン』など野球の話題は採用しない。", feeds: [{ name: "宅配", query: "宅配ボックス 新商品", lang: "ja" }] });
-  for (const text of ["『ポストシーズン』など野球の話題は採用しない。", "[日本語] 宅配: 宅配ボックス 新商品", "-\"ポストシーズン\""]) {
+  const prompt = buildSearchQueryPrompt({ label: "園芸事業", scope: "プランター", policy: "『星占い』などの娯楽の話題は採用しない。", feeds: [{ name: "園芸", query: "プランター 新商品", lang: "ja" }] });
+  for (const text of ["『星占い』などの娯楽の話題は採用しない。", "[日本語] 園芸: プランター 新商品", "-\"星占い\""]) {
     assert.ok(prompt.includes(text), text);
   }
   const schema = buildSearchQuerySchema() as { required: string[]; additionalProperties: boolean };

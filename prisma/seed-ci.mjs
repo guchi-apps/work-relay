@@ -50,46 +50,72 @@ const DUMMY_COLLECTION_RUN = {
   insertedCount: 2,
 };
 
+// 区分は架空のもの。実際の区分はコードに置かない（#657）。
+const DUMMY_BUSINESSES = [
+  {
+    key: "GARDEN",
+    label: "園芸事業",
+    shortLabel: "園芸",
+    hint: "プランター · 散水機",
+    scope: "プランター、散水機の新商品と活用事例",
+    defaultPolicy: "プランターと散水機の一次情報を優先する。",
+    color: "teal",
+    sortOrder: 1,
+    feeds: [{ name: "園芸用品の公開情報", query: "(プランター OR 散水機) (新商品 OR 発表)", lang: "ja" }],
+  },
+  {
+    key: "KITCHEN",
+    label: "調理器具事業",
+    shortLabel: "調理器具",
+    hint: "鍋 · フライパン",
+    scope: "鍋、フライパンの新商品と活用事例",
+    defaultPolicy: "鍋とフライパンの一次情報を優先する。",
+    color: "orange",
+    sortOrder: 2,
+    feeds: [{ name: "調理器具の公開情報", query: "(鍋 OR フライパン) (新商品 OR 発表)", lang: "ja" }],
+  },
+];
+
 const DUMMY_INDUSTRY_INFORMATION = [
   {
-    business: "EXTERIOR",
+    business: "GARDEN",
     informationType: "NEW_PRODUCT",
-    title: "戸建て向け宅配ボックスの新商品発表（サンプル）",
-    originalUrl: "https://example.com/delivery/new-product",
+    title: "自動で水やりするプランターの新商品発表（サンプル）",
+    originalUrl: "https://example.com/garden/new-product",
     sourceName: "example.com",
-    publisher: "サンプル住宅設備株式会社",
+    publisher: "サンプル園芸株式会社",
     isPrimarySource: true,
     publishedAt: WEEK_START,
-    content: "戸建て向け宅配ボックスの新商品に関する一次情報のサンプル。",
-    summary: "設置性と受け取り容量を改善した新商品。",
-    extractedMetrics: { capacity: "120L", installationTimeMinutes: 90 },
-    implications: "郵便ポスト一体型商品の企画で、施工時間の短縮を評価軸にする。",
+    content: "自動で水やりするプランターに関する一次情報のサンプル。",
+    summary: "給水の手間と容量を改善した新商品。",
+    extractedMetrics: { capacity: "12L", weightKg: 3 },
+    implications: "給水タンク一体型の企画で、手入れの短さを評価軸にする。",
     importance: "HIGH",
-    targetCompany: "サンプル住宅設備株式会社",
-    targetProduct: "戸建て向け宅配ボックス",
-    keywords: ["宅配ボックス", "戸建て", "新商品"],
-    tags: ["エクステリア事業", "商品企画"],
+    targetCompany: "サンプル園芸株式会社",
+    targetProduct: "自動給水プランター",
+    keywords: ["プランター", "新商品"],
+    tags: ["園芸事業", "企画"],
     periodScope: "IN_SCOPE",
   },
   {
-    business: "LOCKER",
+    business: "KITCHEN",
     informationType: "INTRODUCTION_CASE",
-    title: "コンビニ向けセルフ発送機の導入事例（サンプル）",
-    originalUrl: "https://example.com/locker/introduction-case",
+    title: "料理教室向けフライパンの導入事例（サンプル）",
+    originalUrl: "https://example.com/kitchen/introduction-case",
     sourceName: "example.com",
-    publisher: "サンプル物流サービス株式会社",
+    publisher: "サンプル調理器具株式会社",
     isPrimarySource: false,
     publishedAt: new Date(WEEK_START.getTime() - 20 * DAY_MS),
     occurredAt: new Date(WEEK_START.getTime() - 23 * DAY_MS),
-    content: "コンビニ店舗にセルフ発送機を導入した事例のサンプル。",
-    summary: "店舗スタッフの受付負担を減らし、発送拠点を拡大した。",
-    extractedMetrics: { installedStores: 250 },
-    implications: "ロッカー事業では設置拠点の運用負担と利用導線を比較する。",
+    content: "料理教室に軽量フライパンを導入した事例のサンプル。",
+    summary: "受講者の扱いやすさを改善した。",
+    extractedMetrics: { installedStores: 25 },
+    implications: "重さと手入れのしやすさを比較する。",
     importance: "MEDIUM",
-    targetCompany: "サンプル物流サービス株式会社",
-    targetProduct: "セルフ発送機",
-    keywords: ["ロッカー", "セルフ発送", "導入事例"],
-    tags: ["ロッカー事業", "競合調査"],
+    targetCompany: "サンプル調理器具株式会社",
+    targetProduct: "軽量フライパン",
+    keywords: ["フライパン", "導入事例"],
+    tags: ["調理器具事業", "競合調査"],
     periodScope: "PAST_30_DAYS_SUPPLEMENT",
   },
 ];
@@ -113,6 +139,9 @@ function withUrlIdentity(item) {
 async function main() {
   for (const clip of DUMMY_CLIPS) {
     await prisma.clip.create({ data: clip });
+  }
+  for (const business of DUMMY_BUSINESSES) {
+    await prisma.industryBusiness.upsert({ where: { key: business.key }, create: business, update: {} });
   }
   const run = await prisma.collectionRun.create({ data: DUMMY_COLLECTION_RUN });
   for (const information of DUMMY_INDUSTRY_INFORMATION) {
