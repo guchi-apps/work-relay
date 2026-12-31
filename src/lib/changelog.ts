@@ -11,11 +11,11 @@ export type ChangelogEntry = {
 /**
  * 利用者向けの更新履歴。
  *
- * **手で書き足す必要は無い。** develop→mainのリリースフロー
- * （`.github/workflows/release-develop-to-main.yml`）が差分から利用者向けの文面を生成し、
+ * **手で書き足す必要は無い。** 本番公開の版上げ
+ * （`.github/workflows/release-flow-version.yml`）が差分から利用者向けの文面を生成し、
  * バージョンbump時の `version` lifecycleスクリプト（`scripts/version-changelog.mjs`）が
- * この配列の先頭へ新しいエントリを挿入する。生成された文面はバンプPRの本文にも載るため、
- * 内容の確認はそこで行う。**package.json の scripts に
+ * この配列の先頭へ新しいエントリを挿入する。内容の確認は公開PR（`release/<番号>`→main）の
+ * 差分で行う。**package.json の scripts に
  * `"version": "node scripts/version-changelog.mjs"` を足すこと**（無いと追記されない）。
  *
  * ## 記載ルール（手で直すときに守ること）
